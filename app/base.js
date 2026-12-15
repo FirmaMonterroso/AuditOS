@@ -149,16 +149,16 @@
     if (abajo >= 220 || abajo >= r.top) { p.style.top = (r.bottom + 4) + 'px'; } else { p.style.bottom = (innerHeight - r.top + 4) + 'px'; }
     p.style.maxHeight = Math.max(200, alto) + 'px';
     const q = p.querySelector('input') || p.querySelector('ul'), ul = p.querySelector('ul'); let vis = [], act = 0;
-    const cortaH = o => { const g = firma && /^(.*\S)\s*\(([^()]+)\)$/.exec(o.t); return `<span class="erp-bsel-v" aria-hidden="true">${o.v === sel.value ? ic('check') : ''}</span><span class="erp-bsel-t"><span>${esc(g ? g[1] : o.t || '—')}</span>${g ? `<small>${esc(g[2])}</small>` : ''}</span>`; };
+    const cortaH = o => { const g = firma && /^(.*\S)\s+\(([^()]+)\)$/.exec(o.t); return `<span class="erp-bsel-v" aria-hidden="true">${o.i === sel.selectedIndex ? ic('check') : ''}</span><span class="erp-bsel-t"><span>${esc(g ? g[1] : o.t || '—')}</span>${g ? `<small>${esc(g[2])}</small>` : ''}</span>`; };
     const pintar = () => {
       const pals = sinAcento(q.value).split(/\s+/).filter(Boolean);
       vis = ops.filter(o => pals.every(w2 => o.k.includes(w2)));
-      act = Math.max(0, vis.findIndex(o => o.v === sel.value && !pals.length)); if (act < 0) act = 0;
+      act = Math.max(0, vis.findIndex(o => o.i === sel.selectedIndex && !pals.length)); if (act < 0) act = 0;
       let g = null;
-      ul.innerHTML = vis.length ? vis.map((o, n) => { const cab = o.g && o.g !== g ? `<li class="erp-bsel-g" role="presentation">${esc(o.g)}</li>` : ''; g = o.g; return cab + `<li role="option" data-n="${n}" aria-selected="${o.v === sel.value}" ${o.dis ? 'aria-disabled="true"' : ''} class="${n === act ? 'act' : ''}">${corta ? cortaH(o) : esc(o.t || '—')}</li>`; }).join('') : '<li class="erp-bsel-nada">Nada parecido</li>';
+      ul.innerHTML = vis.length ? vis.map((o, n) => { const cab = o.g && o.g !== g ? `<li class="erp-bsel-g" role="presentation">${esc(o.g)}</li>` : ''; g = o.g; return cab + `<li role="option" data-n="${n}" aria-selected="${o.i === sel.selectedIndex}" ${o.dis ? 'aria-disabled="true"' : ''} class="${n === act ? 'act' : ''}">${corta ? cortaH(o) : esc(o.t || '—')}</li>`; }).join('') : '<li class="erp-bsel-nada">Nada parecido</li>';
       const a = ul.querySelector('.act'); if (a) a.scrollIntoView({ block: 'nearest' });
     };
-    const elegir = n => { const o = vis[n]; if (!o || o.dis) return; cerrarBsel(true); if (sel.value !== o.v) { sel.value = o.v; sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); } };
+    const elegir = n => { const o = vis[n]; if (!o || o.dis) return; cerrarBsel(true); const x = sel.options[o.i], igual = x && x.value === o.v; if (igual ? sel.selectedIndex !== o.i : sel.value !== o.v) { if (igual) sel.selectedIndex = o.i; else sel.value = o.v; sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); } };
     const mover = d => { if (!vis.length) return; act = (act + d + vis.length) % vis.length; ul.querySelectorAll('li[data-n]').forEach(li => li.classList.toggle('act', Number(li.dataset.n) === act)); const a = ul.querySelector('.act'); if (a) a.scrollIntoView({ block: 'nearest' }); };
     q.addEventListener('input', pintar);
     q.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.preventDefault(); mover(1); } else if (e.key === 'ArrowUp') { e.preventDefault(); mover(-1); } else if (e.key === 'Enter') { e.preventDefault(); elegir(act); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrarBsel(true); } else if (e.key === 'Tab') cerrarBsel(); else if (corta && e.key === ' ') { e.preventDefault(); elegir(act); } else if (corta && e.key.length === 1 && !e.ctrlKey && !e.metaKey) { const k = sinAcento(e.key), j = vis.findIndex((o, n) => n > act && o.k.startsWith(k)), n = j >= 0 ? j : vis.findIndex(o => o.k.startsWith(k)); if (n >= 0) mover(n - act); } });
@@ -174,6 +174,8 @@
       p.style.left = Math.max(8, Math.min(r.left, innerWidth - an - 8)) + 'px'; p.style.maxHeight = Math.max(120, Math.min(cabe, 460)) + 'px';
       if (sube) { p.style.bottom = (innerHeight - r.top + 4) + 'px'; p.classList.add('arriba'); } else p.style.top = (r.bottom + 4) + 'px';
       const a = ul.querySelector('.act'); if (a) a.scrollIntoView({ block: 'nearest' });
+    }
+    if (corta || !bselDedo) {
       cerrarBsel.rueda = e => { if (!p.contains(e.target)) { const n = sel.getBoundingClientRect(); if (!sel.isConnected || Math.abs(n.top - r.top) > 2 || Math.abs(n.left - r.left) > 2) cerrarBsel(); } };
       document.addEventListener('scroll', cerrarBsel.rueda, true);
     }
