@@ -148,7 +148,7 @@
     p.style.width = w + 'px'; p.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
     if (abajo >= 220 || abajo >= r.top) { p.style.top = (r.bottom + 4) + 'px'; } else { p.style.bottom = (innerHeight - r.top + 4) + 'px'; }
     p.style.maxHeight = Math.max(200, alto) + 'px';
-    const q = p.querySelector('input') || p.querySelector('ul'), ul = p.querySelector('ul'); let vis = [], act = 0;
+    const q = p.querySelector('input') || p.querySelector('ul'), ul = p.querySelector('ul'); let vis = [], act = 0, tocada = false;
     const cortaH = o => { const g = firma && /^(.*\S)\s+\(([^()]+)\)$/.exec(o.t); return `<span class="erp-bsel-v" aria-hidden="true">${o.i === sel.selectedIndex ? ic('check') : ''}</span><span class="erp-bsel-t"><span>${esc(g ? g[1] : o.t || '—')}</span>${g ? `<small>${esc(g[2])}</small>` : ''}</span>`; };
     const pintar = () => {
       const pals = sinAcento(q.value).split(/\s+/).filter(Boolean);
@@ -159,12 +159,12 @@
       const a = ul.querySelector('.act'); if (a) a.scrollIntoView({ block: 'nearest' });
     };
     const elegir = n => { const o = vis[n]; if (!o || o.dis) return; cerrarBsel(true); const x = sel.options[o.i], igual = x && x.value === o.v; if (igual ? sel.selectedIndex !== o.i : sel.value !== o.v) { if (igual) sel.selectedIndex = o.i; else sel.value = o.v; sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); } };
-    const mover = d => { if (!vis.length) return; act = (act + d + vis.length) % vis.length; ul.querySelectorAll('li[data-n]').forEach(li => li.classList.toggle('act', Number(li.dataset.n) === act)); const a = ul.querySelector('.act'); if (a) a.scrollIntoView({ block: 'nearest' }); };
-    q.addEventListener('input', pintar);
-    q.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.preventDefault(); mover(1); } else if (e.key === 'ArrowUp') { e.preventDefault(); mover(-1); } else if (e.key === 'Enter') { e.preventDefault(); elegir(act); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrarBsel(true); } else if (e.key === 'Tab') cerrarBsel(); else if (corta && e.key === ' ') { e.preventDefault(); elegir(act); } else if (corta && e.key.length === 1 && !e.ctrlKey && !e.metaKey) { const k = sinAcento(e.key), j = vis.findIndex((o, n) => n > act && o.k.startsWith(k)), n = j >= 0 ? j : vis.findIndex(o => o.k.startsWith(k)); if (n >= 0) mover(n - act); } });
+    const mover = d => { if (!vis.length) return; tocada = true; act = (act + d + vis.length) % vis.length; ul.querySelectorAll('li[data-n]').forEach(li => li.classList.toggle('act', Number(li.dataset.n) === act)); const a = ul.querySelector('.act'); if (a) a.scrollIntoView({ block: 'nearest' }); };
+    q.addEventListener('input', () => { tocada = false; pintar(); });
+    q.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.preventDefault(); mover(1); } else if (e.key === 'ArrowUp') { e.preventDefault(); mover(-1); } else if (e.key === 'Enter') { e.preventDefault(); elegir(act); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrarBsel(true); } else if (e.key === 'Tab') { bselDedo = false; const una = !corta && q.value.trim() && vis.length === 1; if ((tocada || una) && vis[act] && !vis[act].dis) elegir(act); else cerrarBsel(true); } else if (corta && e.key === ' ') { e.preventDefault(); elegir(act); } else if (corta && e.key.length === 1 && !e.ctrlKey && !e.metaKey) { const k = sinAcento(e.key), j = vis.findIndex((o, n) => n > act && o.k.startsWith(k)), n = j >= 0 ? j : vis.findIndex(o => o.k.startsWith(k)); if (n >= 0) mover(n - act); } });
     ul.addEventListener('pointerdown', e => e.preventDefault());
     ul.addEventListener('click', e => { const li = e.target.closest('li[data-n]'); if (li) elegir(Number(li.dataset.n)); });
-    cerrarBsel.fuera = e => { if (!p.contains(e.target) && e.target !== sel) cerrarBsel(); }; cerrarBsel.fuera2 = () => cerrarBsel();
+    cerrarBsel.fuera = e => { if (!p.contains(e.target) && e.target !== sel) cerrarBsel(); }; cerrarBsel.fuera2 = () => cerrarBsel(p.contains(document.activeElement));
     document.addEventListener('pointerdown', cerrarBsel.fuera, true); window.addEventListener('resize', cerrarBsel.fuera2);
     pintar();
     if (corta) {
@@ -176,7 +176,7 @@
       const a = ul.querySelector('.act'); if (a) a.scrollIntoView({ block: 'nearest' });
     }
     if (corta || !bselDedo) {
-      cerrarBsel.rueda = e => { if (!p.contains(e.target)) { const n = sel.getBoundingClientRect(); if (!sel.isConnected || Math.abs(n.top - r.top) > 2 || Math.abs(n.left - r.left) > 2) cerrarBsel(); } };
+      cerrarBsel.rueda = e => { if (!p.contains(e.target)) { const n = sel.getBoundingClientRect(); if (!sel.isConnected || Math.abs(n.top - r.top) > 2 || Math.abs(n.left - r.left) > 2) cerrarBsel(p.contains(document.activeElement)); } };
       document.addEventListener('scroll', cerrarBsel.rueda, true);
     }
     if (corta || !bselDedo) q.focus({ preventScroll: true });
@@ -187,8 +187,9 @@
   function iniciarBsel() {
     if (iniciarBsel.listo) return; iniciarBsel.listo = true;
     document.addEventListener('pointerdown', e => { bselDedo = e.pointerType === 'touch'; }, true);
+    window.addEventListener('keydown', e => { if (e.key !== 'Escape' || !document.querySelector('.erp-bsel')) return; e.preventDefault(); e.stopImmediatePropagation(); cerrarBsel(true); }, true);
     document.addEventListener('mousedown', e => { const s = e.target.closest && e.target.closest('select'); if (!esLarga(s) || e.button !== 0) return; e.preventDefault(); if (!bselDedo) s.focus({ preventScroll: true }); if (document.querySelector('.erp-bsel') && document.querySelector('.erp-bsel')._sel === s) cerrarBsel(); else abrirBsel(s); }, true);
-    document.addEventListener('keydown', e => { const s = e.target; if (!esLarga(s) || document.querySelector('.erp-bsel')) return; if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown' || e.key === 'ArrowUp' || (e.key.length === 1 && /[\p{L}\p{N}]/u.test(e.key) && !e.ctrlKey && !e.metaKey)) { e.preventDefault(); bselDedo = false; abrirBsel(s); const q = document.querySelector('.erp-bsel-q'), l = document.querySelector('.erp-bsel.corta .erp-bsel-l'); if (e.key.length === 1 && e.key !== ' ') { if (q) { q.value = e.key; q.dispatchEvent(new Event('input')); } else if (l) l.dispatchEvent(new KeyboardEvent('keydown', { key: e.key })); } } }, true);
+    document.addEventListener('keydown', e => { const s = e.target; if (!esLarga(s) || document.querySelector('.erp-bsel')) return; if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown' || e.key === 'ArrowUp' || (e.key.length === 1 && /[\p{L}\p{N}]/u.test(e.key) && !e.ctrlKey && !e.metaKey)) { e.preventDefault(); bselDedo = false; s.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }); abrirBsel(s); const q = document.querySelector('.erp-bsel-q'), l = document.querySelector('.erp-bsel.corta .erp-bsel-l'); if (e.key.length === 1 && e.key !== ' ') { if (q) { q.value = e.key; q.dispatchEvent(new Event('input')); } else if (l) l.dispatchEvent(new KeyboardEvent('keydown', { key: e.key })); } } }, true);
   }
   function textoAuto() {
     const T = MonterrosoTema, a = T.auto(), s = T.siguienteAuto && T.siguienteAuto(), nom = k => T.version(k, T.efectivo()).nombre, n = a.colores.length;
