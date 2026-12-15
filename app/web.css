@@ -1,0 +1,49 @@
+[hidden] { display: none !important; }
+.w-acceso { display: grid; gap: 18px; }
+.w-acceso form { display: grid; gap: 14px; }
+.w-acceso h2 { font-size: 17px; margin: 0; }
+.w-marca { display: grid; gap: 6px; justify-items: start; }
+.w-marca p { margin: 0; color: var(--text-dim, inherit); }
+#aAlta { display: grid; gap: 12px; }
+#aAlta p { margin: 0; line-height: 1.45; }
+#aQR { background: #fff; padding: 10px; border-radius: 12px; }
+#aSecreto { overflow-wrap: anywhere; font-weight: 700; }
+#aCodigo { font-size: 20px; letter-spacing: .12em; }
+.w-logo { max-width: min(220px, 100%); height: auto; background: #fbf7f0; padding: 12px 16px; border-radius: 14px; }
+.w-marca { margin: 0 0 var(--e-3); padding: 10px 14px; border-radius: 12px; background: var(--primary); color: var(--sobre-primary, #fff); font: 600 var(--t-sm) var(--fuente-texto, inherit); }
+.w-perfil { cursor: pointer; text-align: left; }
+.w-barra { display: flex; align-items: center; gap: 12px; padding: 10px 20px; position: sticky; top: 0; z-index: 20; background: var(--bg); border: 1px solid var(--hairline, var(--border)); border-radius: 16px; margin: 6px 12px 0; grid-column: 2; min-width: 0; }
+#bActualizar { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.w-donde { display: grid; flex: 1; min-width: 0; line-height: 1.25; }
+.w-donde b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w-donde small { color: var(--text-dim, inherit); font-size: 12px; }
+.w-menu { display: none; width: 44px; height: 44px; place-items: center; border: 1px solid var(--hairline, var(--border)); border-radius: 12px; background: var(--card); color: inherit; cursor: pointer; flex: none; }
+.w-menu svg { width: 20px; height: 20px; }
+@media (max-width: 860px) {
+  .w-barra { grid-column: 1; padding: 8px 12px; }
+  .w-menu { display: grid; }
+  #bActualizar { min-height: 44px; min-width: 44px; justify-content: center; }
+  .w-barra { margin: 4px 6px 0; }
+  .m-app > .m-lateral .m-lateral-cliente .m-txt { display: grid !important; min-width: 0; }
+  .w-donde small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+[data-sug-chip], .aud-al-res, .aud-mas > summary small, .aud-sv-panel, .aud-fases-c, details:has([data-al-mw-guardar]) { display: none !important; }
+@media (max-width: 520px) { #bActualizar span { display: none; } #bActualizar { padding: 0; } }
+.aud-ce .aud-ce-tb > .aud-ce-f { grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); }
+@container aud (max-width: 640px) { .aud-ce .aud-ce-tb > .aud-ce-f { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.m-app > .m-lateral #menu > a > .m-txt { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+@media (min-width: 861px) {
+  .m-app > .m-lateral .m-lateral-pie { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
+  .m-app > .m-lateral .m-lateral-pie button { margin: 0; flex: none; width: 40px; height: 40px; }
+  .m-app > .m-lateral .m-lateral-pie button.w-perfil { flex: 1 1 auto; min-width: 0; margin: 0; width: auto; height: auto; min-height: 44px; }
+  .m-app > .m-lateral .w-perfil .m-txt { flex: 1 1 auto; min-width: 0; }
+}
+.aud-app .aud-kpis:not(.aud-kpis-3) .aud-kpi > b { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+
+.w-banda { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; grid-column: 2; min-width: 0; margin: 10px 12px 0; padding: 10px 16px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 14px; background: color-mix(in srgb, var(--accent) 14%, var(--card)); position: sticky; top: 64px; z-index: 19; }
+.w-banda > span { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.w-banda.mal { border-color: var(--danger, #b3261e); }
+@media (max-width: 860px) { .w-banda { grid-column: 1; margin: 8px 6px 0; } .w-banda button { min-height: 44px; } }
+.erp-pop-paleta { max-height: calc(100dvh - 16px); padding-bottom: var(--e-4); }
+.erp-pop-paleta .erp-pal-pie .m-btn { background: var(--primary); color: var(--sobre-primary, #fff); border-color: transparent; }
+@media (pointer: coarse) { .erp-pop-paleta .erp-pal-pie .m-btn { min-height: 44px; } }

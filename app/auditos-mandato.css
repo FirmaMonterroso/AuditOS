@@ -1,0 +1,45 @@
+.aud-rt-ayuda ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13.5px; line-height: 1.45; }
+.aud-rt-ayuda ol b { font-weight: 600; }
+.aud-rf-resp { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 14px; padding: 4px 0 8px; }
+.aud-rf-resp .erp-campo { flex: 0 1 300px; min-width: 0; margin: 0; }
+.aud-rf-resp small { flex: 1 1 220px; padding-bottom: 8px; }
+.aud-rp-quien { order: 3; flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--text-muted); font-size: 12px; }
+.aud-rp-quien .aud-rp-lap { width: 30px; height: 30px; display: inline-grid; place-items: center; }
+.aud-rp-resp { margin-top: 8px; max-width: 360px; }
+.aud-pg .aud-in-lapiz { width: 36px; height: 36px; display: inline-grid; place-items: center; }
+.aud-pg-pe { align-items: end; }
+.aud-pg-pe .aud-acc { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.aud-md .aud-md-pasos { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 4px; font-size: 13.5px; }
+.aud-md textarea { resize: vertical; }
+@media (max-width: 640px) {
+  .aud-rf-resp .erp-campo { flex-basis: 100%; }
+  .aud-rp-resp { max-width: none; }
+}
+.aud-pg-modos + p { margin-top: 14px; }
+.aud-fe { display: grid; gap: 18px; }
+.aud-fe-s h4 { margin: 0 0 8px; }
+.aud-fe-f { display: grid; grid-template-columns: minmax(120px, 34%) minmax(0, 1fr); gap: 4px 14px; padding: 5px 0; border-bottom: 1px solid var(--border); font-size: 13.5px; }
+.aud-fe-f span { color: var(--text-muted); }
+.aud-fe-f b { font-weight: 600; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .aud-fe-f { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+.aud-fe-cob h4 { display: flex; align-items: center; gap: 8px; }
+.aud-fe-ed { display: grid; gap: 12px; }
+.aud-fe-g { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.aud-fe-g[hidden] { display: none; }
+.aud-fe-tot { margin: 0; }
+.aud-fe-acc { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.aud-fe-cob .aud-in-lapiz { width: 34px; height: 34px; display: inline-grid; place-items: center; }
+.aud-rp-ia { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 12px; }
+.aud-rp-ia-t { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); margin-right: 4px; }
+.aud-rp-iab { margin-top: 10px; cursor: pointer; border: 0; }
+.aud-ia-h { display: grid; gap: 16px; }
+.aud-ia-h h4 { margin: 0 0 6px; }
+.aud-ia-h p { margin: 0 0 8px; }
+.aud-ia-h ul, .aud-ia-h ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.aud-ia-txt { width: 100%; box-sizing: border-box; font: inherit; line-height: 1.5; resize: vertical; }
+.aud-ia-rev { list-style: none; padding-left: 0 !important; }
+.aud-ia-rev li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; align-items: start; }
+.aud-ia-rev small { grid-column: 2; color: var(--text-muted); }
+.aud-ia-costo:empty { display: none; }
+.aud-ia-cita { display: block; margin-top: 4px; color: var(--text-muted); font-style: italic; }
+.aud-ia-ver { margin-top: 6px; }

@@ -1,0 +1,9 @@
+.aud-pa-bot { margin: 0 0 16px; }
+.aud-ct-vacio .aud-pa-bot { margin: 0; }
+.aud-pa-g { margin: 0 0 16px; }
+.aud-pa-g .aud-in-lcab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.aud-pa-p { margin: 4px 0 8px; }
+.aud-pa-todas { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; cursor: pointer; }
+.aud-pa-pie { margin: 4px 0 20px; }
+.aud-pa-meses { margin: 0 0 24px; }
+.aud-app.aud-pa .aud-kpis { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }

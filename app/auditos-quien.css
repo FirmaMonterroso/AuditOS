@@ -1,0 +1,6 @@
+.aud-qa { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--card); margin-top: 12px; }
+.aud-qa ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.aud-qa p, .aud-qa li { margin: 0; line-height: 1.45; }
+.aud-qa-op { display: grid; gap: 8px; }
+.aud-qa-l { margin-top: 6px; }
+.aud-qa-ind p { margin: 0 0 6px; }
