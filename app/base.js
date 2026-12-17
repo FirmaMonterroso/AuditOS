@@ -165,14 +165,14 @@
     p.style.width = w + 'px'; p.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
     if (abajo >= 220 || abajo >= r.top) { p.style.top = (r.bottom + 4) + 'px'; } else { p.style.bottom = (innerHeight - r.top + 4) + 'px'; }
     p.style.maxHeight = Math.max(200, alto) + 'px';
-    const q = p.querySelector('input') || p.querySelector('ul'), ul = p.querySelector('ul'); let vis = [], act = 0, tocada = false;
-    const cortaH = o => { const g = firma && /^(.*\S)\s+\(([^()]+)\)$/.exec(o.t); return `<span class="erp-bsel-v" aria-hidden="true">${o.i === sel.selectedIndex ? ic('check') : ''}</span><span class="erp-bsel-t"><span>${esc(g ? g[1] : o.t || '—')}</span>${g ? `<small>${esc(g[2])}</small>` : ''}</span>`; };
+    const q = p.querySelector('input') || p.querySelector('ul'), ul = p.querySelector('ul'), lgs = ops.map(o => logoBc(bancoDeOpBc(sel, o), { alt: '' })), conLg = lgs.some(Boolean), lgo = o => conLg ? lgs[o.i] || '<span class="erp-lgb nada" aria-hidden="true"></span>' : ''; if (conLg) p.classList.add('bancos'); let vis = [], act = 0, tocada = false;
+    const cortaH = o => { const g = firma && /^(.*\S)\s+\(([^()]+)\)$/.exec(o.t); return `<span class="erp-bsel-v" aria-hidden="true">${o.i === sel.selectedIndex ? ic('check') : ''}</span><span class="erp-bsel-t">${lgo(o)}<span>${esc(g ? g[1] : o.t || '—')}</span>${g ? `<small>${esc(g[2])}</small>` : ''}</span>`; };
     const pintar = () => {
       const pals = sinAcento(q.value).split(/\s+/).filter(Boolean);
       vis = ops.filter(o => pals.every(w2 => o.k.includes(w2)));
       act = Math.max(0, vis.findIndex(o => o.i === sel.selectedIndex && !pals.length)); if (act < 0) act = 0;
       let g = null;
-      ul.innerHTML = vis.length ? vis.map((o, n) => { const cab = o.g && o.g !== g ? `<li class="erp-bsel-g" role="presentation">${esc(o.g)}</li>` : ''; g = o.g; return cab + `<li role="option" data-n="${n}" aria-selected="${o.i === sel.selectedIndex}" ${o.dis ? 'aria-disabled="true"' : ''} class="${n === act ? 'act' : ''}">${corta ? cortaH(o) : esc(o.t || '—')}</li>`; }).join('') : '<li class="erp-bsel-nada">Nada parecido</li>';
+      ul.innerHTML = vis.length ? vis.map((o, n) => { const cab = o.g && o.g !== g ? `<li class="erp-bsel-g" role="presentation">${esc(o.g)}</li>` : ''; g = o.g; return cab + `<li role="option" data-n="${n}" aria-selected="${o.i === sel.selectedIndex}" ${o.dis ? 'aria-disabled="true"' : ''} class="${n === act ? 'act' : ''}">${corta ? cortaH(o) : lgo(o) + esc(o.t || '—')}</li>`; }).join('') : '<li class="erp-bsel-nada">Nada parecido</li>';
       const a = ul.querySelector('.act'); if (a) a.scrollIntoView({ block: 'nearest' });
     };
     const elegir = n => { const o = vis[n]; if (!o || o.dis) return; cerrarBsel(true); const x = sel.options[o.i], igual = x && x.value === o.v; if (igual ? sel.selectedIndex !== o.i : sel.value !== o.v) { if (igual) sel.selectedIndex = o.i; else sel.value = o.v; sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); } };
@@ -376,6 +376,7 @@
   }
   const fmtQ = new Intl.NumberFormat('es-GT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), Q = n => 'Q ' + fmtQ.format(Number(n || 0));
   const activo = c => !!c;
+  const logoBc = () => '', bancoDeOpBc = () => '';
   iniciarBsel();
   window.MonterrosoOrden = { cli: ordenCli };
 
