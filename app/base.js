@@ -133,6 +133,23 @@
     urgente: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16h.01"/>', pronto: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', revisar: '<circle cx="12" cy="12" r="9"/><path d="M9 12h6"/>',
   };
   const ic = k => svg(MAS[k] || ICONOS[k]);
+  function chipArch(nombre) { const e = ((String(nombre).match(/\.([a-z0-9]+)$/i) || [])[1] || '').toLowerCase(); return `<span class="erp-carga-ext" data-ext="${esc(/^xls/.test(e) ? 'xls' : e)}" aria-hidden="true">${esc(e.toUpperCase().slice(0, 4) || 'ARCH')}</span>`; }
+  const pesoArch = b => b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+  const extDe = n => ((String(n).match(/\.([a-z0-9]+)$/i) || [])[1] || '').toLowerCase();
+  const fechaCortaISO = s => { if (!s) return '—'; const [y, m, d] = String(s).slice(0, 10).split('-'); return d ? `${d}/${m}/${y}` : String(s); };
+  function preguntarRepetido(j, archivo, ctx) {
+    return new Promise(listo => {
+      const f = abrirHoja('Ya existe este documento', `<div class="erp-hoja-cuerpo"><p class="erp-dz-ahora">${chipArch(j.como)}<span><small>Ya hay otro con este nombre en la carpeta, con distinto contenido</small><b>${esc(j.como)}</b></span></p>
+        <div class="erp-carga-cifras"><div><small>El que está</small><b class="m-cifra">${pesoArch(j.tam)}</b><small>${j.fecha ? 'del ' + esc(fechaCortaISO(j.fecha)) : ''}</small></div><div><small>El nuevo</small><b class="m-cifra">${pesoArch(archivo.size)}</b><small>${archivo.lastModified ? 'del ' + esc(fechaCortaISO(new Date(archivo.lastModified).toISOString())) : ''}</small></div></div>
+        ${j.ruta ? '<p><button type="button" class="m-chip-accion" data-rp-ver>Ver el que está</button></p>' : ''}
+        <p class="m-texto-suave"><b>Reemplazar:</b> queda solo el nuevo y el anterior sale de la carpeta (pasa a «_Quitados por el ERP», por si fue un error). Si son dos documentos distintos, usa <b>Guardar los dos</b>.</p>
+        ${ctx.quedan ? `<label class="erp-ficha-si"><input type="checkbox" data-rp-todos><span>Hacer lo mismo con los demás repetidos de esta carga (${ctx.quedan} ${ctx.quedan === 1 ? 'archivo más' : 'archivos más'})</span></label>` : ''}</div>`,
+        '<button type="button" class="m-btn m-btn-secundario m-btn-sm" data-rp="no">No subir</button><button type="button" class="m-btn m-btn-secundario m-btn-sm" data-rp="dos">Guardar los dos</button><button type="button" class="m-btn m-btn-primario m-btn-sm" data-rp="reemplazar">Reemplazar</button>');
+      const ver = f.querySelector('[data-rp-ver]'); if (ver) ver.addEventListener('click', () => window.open('/api/archivo?ruta=' + encodeURIComponent(j.ruta), '_blank', 'noopener'));
+      const iv = setInterval(() => { if (!f.isConnected) { clearInterval(iv); listo('no'); } }, 300);
+      f.querySelectorAll('[data-rp]').forEach(b => b.addEventListener('click', () => { const t = f.querySelector('[data-rp-todos]'); if (t && t.checked) ctx.todos = b.dataset.rp; clearInterval(iv); f.remove(); listo(b.dataset.rp); }));
+    });
+  }
   const BSEL_MIN = 12;
   let bselDedo = false;
   const sinAcento = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -362,7 +379,7 @@
   iniciarBsel();
   window.MonterrosoOrden = { cli: ordenCli };
 
-  const CLAVE_S = 'auditos-web-sesion', OFICINA = 'Esa parte se hace en AuditOS de la oficina.', ARCHIVO = 'Los archivos todavía no se abren desde la web: ábrelos en la oficina.', SUBIR = 'Los archivos todavía se suben en la oficina.';
+  const CLAVE_S = 'auditos-web-sesion', OFICINA = 'Esa parte se hace en AuditOS de la oficina.';
   const aviso = (txt, ms) => {
     const a = $('aviso'); a.textContent = txt; a.style.setProperty('--aviso-ms', (ms || 3200) + 'ms'); a.classList.remove('erp-av-bar'); void a.offsetWidth; a.classList.add('erp-av-bar'); a.hidden = false;
     clearTimeout(aviso.t); aviso.t = setTimeout(() => { a.hidden = true; }, ms || 3200);
@@ -528,6 +545,184 @@
     try { Object.keys(sessionStorage).filter(k => k.startsWith('auditos-web-pend:') && k !== llavePend()).forEach(k => sessionStorage.removeItem(k)); PEND = JSON.parse(sessionStorage.getItem(llavePend())) || {}; } catch (x) { PEND = {}; }
     for (const id of Object.keys(PEND)) { const e = await traer(id).catch(() => null); if (e) await enFila(() => enviarP(e)).catch(x => { if (!deRed(x)) { e.fallo = x.message; guardaPend(); } }); }
   }
+  const ARCH = { L: new Map(), q: '', f: 'todos', cerradas: new Set(), marca: new Set(), firma: '', t: null, url: new Map(), blob: new WeakMap() };
+  const TIPO_AR = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', txt: 'text/plain', csv: 'text/plain', xml: 'text/plain' };
+  const igualAr = s => String(s || '').normalize('NFC').toLowerCase(), limpioAr = s => igualAr(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const privadoAr = r => { const t = limpioAr(r); return /(^|\/)(00\.[2-5]|06\.2|99)(\.|\s|\/|$)|confidencial|debida diligencia/.test(t) ? 'Lo confidencial se guarda solo en la oficina.' : /planilla|igss|sueldo|salari|laboral|aguinaldo|jornal|bono[ ._-]*14|bonificacion(es)?[ ._-]*incentivo|prestacion(?!(es)?[ ._-]+de[ ._-]+servicios?)|indemnizaci|finiquito|vacacion|renuncia|despido|emplead|trabajador|colaborador|pasaporte|curricul|hojas?[ ._-]+de[ ._-]+vida|antecedentes[ ._-]+(penal|polic)|horas[ ._-]+extra|comision(es)?[ ._-]+((del?|a|al|por)[ ._-]+)?vendedor|contratos?[ ._-]+((individual(es)?|de)[ ._-]+)*trabajo([^a-z]|$)|(boletas?|recibos?)[ ._-]+de[ ._-]+pago|recursos[ ._-]+humanos|(expedientes?|listados?|fichas?|datos|liquidacion(es)?|pagos?|recibos?|contratos?|anticipos?|prestamos?|retenciones)[ ._-]+((del?|a|al)[ ._-]+)?personal([^a-z]|$)|(^|[^a-z])(nominas?|dpis?|rr[ ._-]*hh)([^a-z]|$)/.test(t) ? 'Los documentos de personal (planillas, sueldos, IGSS, prestaciones, contratos de trabajo o DPI) se guardan solo en la oficina.' : ''; };
+  const rutaDeCar = c => c && c.anio && c.carpeta ? [c.anio, c.carpeta, c.rel].filter(Boolean).join('/') : '';
+  const raicesDe = d => [['auditoria', rutaDeCar(d.carpeta)], ['permanente', rutaDeCar(d.permanente)]].filter(x => x[1]);
+  const activaAr = () => { const E = window.MonterrosoAudEnc; return (E && E.activa && E.activa()) || null; };
+  async function traerArch(aid, ya) {
+    const c = ARCH.L.get(aid); if (c && !ya && Date.now() - c.t < 20000) return c;
+    const r = await rpc('audweb_archivos_lista', { p_id: aid }); if (!r) throw new Error('No encuentro esa auditoría.');
+    const pend = new Map(r.subidas.filter(s => s.estado === 'lista').map(s => [s.archivo, s])), L = r.archivos.map(a => { const s = pend.get(a.id); if (!s) return a; pend.delete(a.id); return Object.assign({}, a, { tam: s.tam, modificado: s.en, web_por: s.quien, estado: 'baja' }); });
+    pend.forEach(s => L.push({ id: s.archivo, raiz: s.raiz, carpeta: s.carpeta, nombre: s.nombre, tam: s.tam, modificado: s.en, web_por: s.quien, estado: 'baja', motivo: '' }));
+    const o = { t: Date.now(), edita: r.edita, L, notas: r.subidas.filter(s => s.estado !== 'lista') }; ARCH.L.set(aid, o); return o;
+  }
+  async function hallarArch(ruta, fid) {
+    const act = activaAr(), E = DATOS.lista.map(e => e.datos).sort((a, b) => (act && b.id === act.id) - (act && a.id === act.id)), k = igualAr(ruta);
+    const mias = E.filter(d => raicesDe(d).some(([, r]) => k.startsWith(igualAr(r) + '/'))), orden = mias.concat(act ? E.filter(d => d.id === act.id && !mias.includes(d)) : []);
+    for (const ya of [false, true]) for (const d of orden) {
+      const L = (await traerArch(d.id, ya)).L, R = new Map(raicesDe(d)), x = (fid && L.find(y => y.id === fid)) || L.find(y => igualAr([R.get(y.raiz), y.carpeta, y.nombre].filter(Boolean).join('/')) === k);
+      if (x) return Object.assign({ aid: d.id }, x);
+    }
+    throw new Error(privadoAr(ruta) ? 'Ese archivo está solo en la oficina.' : 'Ese archivo todavía no llega a la web. Si lo acaban de guardar en la oficina, espera un momento y vuelve a tocarlo.');
+  }
+  async function bajarArch(aid, id, accion) {
+    const r = await rpc('audweb_archivo_abrir', { p_id: aid, p_archivo: id, p_accion: accion }); let q;
+    try { q = await red(`${URL_N}/storage/v1/object/authenticated/audweb-archivos/${r.objeto.split('/').map(encodeURIComponent).join('/')}`, { headers: { apikey: LLAVE, Authorization: 'Bearer ' + NUBE.ses.a }, cache: 'no-store' }); } catch (e) { throw new Error('Sin conexión a internet.'); }
+    if (!q.ok) throw new Error('La nube no dio el archivo: inténtalo otra vez.');
+    const b = new Blob([await q.arrayBuffer()], { type: TIPO_AR[extDe(r.nombre)] || 'application/octet-stream' }); if (b.size !== Number(r.tam)) throw new Error('El archivo no bajó completo: inténtalo otra vez.');
+    ARCH.blob.set(b, { aid, id }); return b;
+  }
+  const respArch = b => { const r = new Response(b, { status: 200, headers: { 'Content-Type': b.type } }); r.blob = async () => b; return r; };
+  const crearUrl = URL.createObjectURL.bind(URL);
+  URL.createObjectURL = b => { const u = crearUrl(b), x = ARCH.blob.get(b); if (x) ARCH.url.set(u, x); return u; };
+  document.addEventListener('click', e => { const a = e.target && e.target.closest && e.target.closest('a[download][href^="blob:"]'), x = a && ARCH.url.get(a.href); if (x) rpc('audweb_archivo_abrir', { p_id: x.aid, p_archivo: x.id, p_accion: 'bajar' }).catch(() => {}); }, true);
+  const guardarBlob = (b, nombre) => { const u = crearUrl(b), l = document.createElement('a'); l.href = u; l.download = nombre; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); };
+  function abrirLiga(u) { const d = new URL(u, location.href); if (d.pathname !== '/api/archivo') { aviso(OFICINA, 5000); return; } const ruta = d.searchParams.get('ruta') || ''; verArch({ ruta, fid: d.searchParams.get('fid') || '', nombre: ruta.split('/').pop() }); }
+  async function verArch(doc) {
+    if (!doc) return;
+    const f = abrirHoja(doc.nombre || 'Documento', `<div class="erp-hoja-cuerpo aud-ver">${htmlBarra('Abriendo ' + (doc.nombre || ''))}</div>`, '<button type="button" class="m-btn m-btn-secundario m-btn-sm" data-ar-otra hidden>Abrir en otra pestaña</button><button type="button" class="m-btn m-btn-primario m-btn-sm" data-ar-baja disabled>Bajar</button>');
+    f.querySelector('.erp-hoja').classList.add('erp-dc-hoja-ver'); const caja = f.querySelector('.aud-ver'), bot = f.querySelector('[data-ar-baja]'), otra = f.querySelector('[data-ar-otra]');
+    try {
+      const x = doc.aid ? doc : await hallarArch(doc.ruta, doc.fid), e = extDe(x.nombre); if (x.estado === 'oficina') throw new Error('Ese archivo está solo en la oficina.');
+      const baja = async () => { bot.disabled = true; try { guardarBlob(await bajarArch(x.aid, x.id, 'bajar'), x.nombre); ARCH.L.delete(x.aid); } catch (y) { aviso(y.message, 7000); } bot.disabled = false; };
+      bot.disabled = false; bot.addEventListener('click', baja);
+      if (!/^(pdf|jpe?g|png|webp|txt|csv|xml)$/.test(e)) { caja.innerHTML = `<div class="w-ar-sin">${chipArch(x.nombre)}<p>${/^(docx?|rtf|odt)$/.test(e) ? 'Word se baja, se trabaja y se vuelve a subir como versión nueva.' : /^(xls[xmb]?|ods)$/.test(e) ? 'Excel se baja, se trabaja y se vuelve a subir como versión nueva.' : 'Este tipo de archivo no se ve aquí: tócalo en «Bajar».'}</p></div>`; return; }
+      const b = await bajarArch(x.aid, x.id, 'ver'); if (!f.isConnected) return;
+      const u = crearUrl(b), iv = setInterval(() => { if (!f.isConnected) { clearInterval(iv); setTimeout(() => URL.revokeObjectURL(u), 60000); } }, 2000);
+      if (e === 'pdf') { caja.innerHTML = `<iframe class="aud-ver-pdf" src="${u}" title="${esc(x.nombre)}"></iframe>`; otra.hidden = false; otra.addEventListener('click', () => abrirV(u, '_blank')); }
+      else if (/^(txt|csv|xml)$/.test(e)) { const buf = await b.arrayBuffer(); let t = new TextDecoder('utf-8').decode(buf); if (t.includes('\ufffd')) t = new TextDecoder('windows-1252').decode(buf); caja.innerHTML = `<pre class="w-ar-texto" tabindex="0">${esc(t.slice(0, 300000))}</pre>${t.length > 300000 ? '<p class="m-texto-suave">Se muestra el principio: bájalo para verlo completo.</p>' : ''}`; }
+      else caja.innerHTML = `<img class="aud-ver-img" src="${u}" alt="${esc(x.nombre)}">`;
+    } catch (x) { caja.innerHTML = `<p class="erp-rtu-avisos">${esc(x.message)}</p>`; }
+  }
+  const huellaAr = async f => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()))].map(n => n.toString(16).padStart(2, '0')).join('');
+  const mandarAr = (objeto, file, avance) => new Promise((ok, mal) => {
+    const x = new XMLHttpRequest(); x.open('POST', `${URL_N}/storage/v1/object/audweb-archivos/${objeto.split('/').map(encodeURIComponent).join('/')}`);
+    x.setRequestHeader('apikey', LLAVE); x.setRequestHeader('Authorization', 'Bearer ' + NUBE.ses.a); x.setRequestHeader('Content-Type', 'application/octet-stream');
+    x.upload.onprogress = e => { if (avance && e.lengthComputable) avance(Math.round(e.loaded / e.total * 100)); }; x.onerror = () => mal(new Error('Se cortó la conexión: inténtalo otra vez.'));
+    x.onload = () => x.status < 300 || x.status === 409 || /duplicate|already exists/i.test(x.responseText) ? ok() : mal(new Error('La nube no recibió el archivo: inténtalo otra vez.')); x.send(file);
+  });
+  const aquiAr = t => { const d = new Date(t); return new Date(d - d.getTimezoneOffset() * 60000).toISOString(); };
+  async function subirUno(aid, raiz, carpeta, nombre, file, op) {
+    op = op || {}; const no = privadoAr(carpeta + '/' + nombre); if (no) throw new Error(no); if (file.size > 52428800) throw new Error('Pesa más de 50 MB: súbelo en la oficina.');
+    if (op.avance) op.avance(0); const sha = await huellaAr(file), clave = crypto.randomUUID(), pide = como => rpc('audweb_subida_pedir', { p_id: aid, p_clave: clave, p_raiz: raiz, p_carpeta: carpeta, p_nombre: nombre, p_tam: file.size, p_sha: sha, p_como: como });
+    let r = await pide(op.como || 'preguntar');
+    if (r.estado === 'distinto') {
+      const d = activaDe(aid), base = new Map(raicesDe(d)).get(raiz), q = op.ctx || {}, hace = q.todos || await preguntarRepetido({ como: r.como, tam: r.tam, fecha: r.fecha && aquiAr(r.fecha), ruta: [base, carpeta, r.como].filter(Boolean).join('/') }, { size: file.size, lastModified: file.lastModified && Date.parse(aquiAr(file.lastModified)) }, q);
+      if (hace === 'no') return null; r = await pide(hace);
+    }
+    if (r.estado === 'subir') { await vigente(); await mandarAr(r.objeto, file, op.avance); await rpc('audweb_subida_lista', { p_clave: clave }); }
+    ARCH.L.delete(aid); return { id: r.archivo, nombre: r.nombre, carpeta: r.carpeta, estado: r.estado };
+  }
+  const activaDe = aid => (DATOS.lista.find(e => e.datos.id === aid) || { datos: {} }).datos;
+  async function subirArch(car, sub, nombre, file) {
+    const act = activaAr(), k = igualAr(rutaDeCar(car)), E = DATOS.lista.map(e => e.datos).sort((a, b) => (act && b.id === act.id) - (act && a.id === act.id)); let va = null;
+    for (const d of E) { const r = raicesDe(d).find(x => igualAr(x[1]) === k); if (r) { va = [d, r[0]]; break; } } if (!va) throw new Error('esta auditoría no tiene carpeta en la oficina');
+    const r = await subirUno(va[0].id, va[1], String(sub || ''), nombre, file); if (!r) return null; refrescarAr();
+    return { ruta: [rutaDeCar(car), r.carpeta, r.nombre].filter(Boolean).join('/'), fid: r.id, nombre: r.nombre, tam: file.size, en: new Date().toISOString() };
+  }
+  async function irCarpeta(anio, carpeta, rel) { const a = activaAr(); let de = ''; if (a) for (const [z, r] of raicesDe(activaDe(a.id))) { const t = [anio, carpeta, rel].filter(Boolean).join('/'); if (igualAr(t + '/').startsWith(igualAr(r) + '/')) de = (z === 'permanente' ? 'Archivo permanente' : '') + (t.length > r.length ? '/' + t.slice(r.length + 1) : ''); } ARCH.q = ''; ARCH.f = 'todos'; ARCH.ve = de.replace(/^\//, ''); ir('aud-archivos'); }
+
+  const nomCar = x => (x.raiz === 'permanente' ? 'Archivo permanente' + (x.carpeta ? '/' + x.carpeta : '') : x.carpeta) || 'En la carpeta principal';
+  const CHIP_AR = { pendiente: ['Subiendo de la oficina', 'La oficina lo está mandando a la web'], baja: ['Falta que baje a la oficina', 'Ya está guardado en la web; baja solo cuando la oficina esté encendida'], oficina: ['Solo en la oficina', ''] };
+  const MOT_AR = { planilla: 'Los documentos de personal no salen de la oficina: planillas, sueldos, IGSS, prestaciones, contratos de trabajo o DPI', grande: 'Pesa más de 50 MB', espacio: 'No hay espacio en la web: avisa a administración' };
+  const abreAr = x => x.estado !== 'oficina' && (x.estado !== 'pendiente' || x.al_dia !== undefined);
+  const BAJO_AR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  const OJO_AR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>', BAJA_AR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 19.5h14"/></svg>';
+  function filaAr(x, edita) {
+    const c = CHIP_AR[x.estado], si = abreAr(x), m = x.motivo && MOT_AR[x.motivo];
+    return `<li class="w-ar-fila" data-ar="${esc(x.id)}">${si ? `<label class="w-ar-marca"><input type="checkbox" data-ar-marca ${ARCH.marca.has(x.id) ? 'checked' : ''}><span class="sr-only">Marcar ${esc(x.nombre)}</span></label>` : '<span class="w-ar-marca" aria-hidden="true"></span>'}${chipArch(x.nombre)}<span class="w-ar-n"><b>${esc(x.nombre)}</b><small>${esc([pesoArch(x.tam), hora(x.modificado), x.web_por ? 'Lo subió ' + x.web_por : ''].filter(Boolean).join(' · '))}</small>${c ? `<span class="aud-chip${x.estado === 'baja' ? ' medio' : ''}" title="${esc(m || c[1])}">${esc(c[0])}${m ? ' · ' + esc(m) : ''}</span>` : ''}</span>
+      <span class="w-ar-acc">${si ? `<button type="button" class="m-icono-btn" data-ar-ver title="Ver" aria-label="Ver ${esc(x.nombre)}">${OJO_AR}</button><button type="button" class="m-icono-btn" data-ar-bajar title="Bajar" aria-label="Bajar ${esc(x.nombre)}">${BAJA_AR}</button>` : ''}${si ? `<details class="erp-acc-mas"><summary class="m-btn m-btn-secundario m-btn-sm" title="Más acciones" aria-label="Más acciones de ${esc(x.nombre)}">Más${BAJO_AR}</summary><div class="erp-acc-mas-l">${edita ? '<button type="button" data-ar-nueva title="Sube el archivo ya trabajado en lugar de este">Subir versión nueva</button>' : ''}<button type="button" data-ar-mov title="Quién lo abrió, lo bajó y lo subió">Movimientos</button></div></details>` : ''}</span></li>`;
+  }
+  const filtraAr = L => { const q = limpioAr(ARCH.q).split(/\s+/).filter(Boolean); return L.filter(x => (ARCH.f === 'todos' || (ARCH.f === 'baja' ? x.estado === 'baja' : ARCH.f === 'pendiente' ? x.estado === 'pendiente' : x.estado === 'oficina')) && q.every(t => limpioAr(nomCar(x) + ' ' + x.nombre + ' ' + (x.web_por || '')).includes(t))); };
+  function listaAr(d) {
+    const V = filtraAr(d.L), G = new Map(); V.forEach(x => { const n = nomCar(x); if (!G.has(n)) G.set(n, []); G.get(n).push(x); });
+    if (!V.length) return d.L.length ? vacio('No hay archivos con ese filtro', 'Cambia lo que buscas o toca «Todos».') : vacio('Todavía no hay archivos', d.edita ? 'Lo que se guarde en la carpeta de la oficina aparece aquí solo. También puedes subir uno.' : 'Lo que se guarde en la carpeta de la oficina aparece aquí solo.');
+    return [...G].sort((a, b) => a[0].localeCompare(b[0], 'es', { numeric: true })).map(([n, L]) => `<details class="w-ar-g" data-ar-g="${esc(n)}" ${ARCH.cerradas.has(n) && !ARCH.q ? '' : 'open'}><summary><span>${esc(n.split('/').join(' › '))}</span><em>${L.length}</em>${BAJO_AR}</summary><ul>${L.map(x => filaAr(x, d.edita)).join('')}</ul></details>`).join('');
+  }
+  function barraAr(d) {
+    const V = filtraAr(d.L).filter(abreAr), n = d.L.filter(x => ARCH.marca.has(x.id) && abreAr(x)).length, todas = V.length && V.every(x => ARCH.marca.has(x.id));
+    return V.length < 2 && !n ? '' : `<label class="w-ar-todas"><input type="checkbox" data-ar-todas ${todas ? 'checked' : ''}><span>Marcar ${V.length === d.L.filter(abreAr).length ? 'todos' : 'los que se ven'}</span></label>${n ? `<button type="button" class="m-btn m-btn-secundario m-btn-sm" data-ar-varios>Bajar ${n === 1 ? 'el marcado' : 'los ' + n + ' marcados'}</button>` : ''}`;
+  }
+  const cabezaAr = d => { const n = k => d.L.filter(x => x.estado === k).length, F = [['todos', 'Todos', d.L.length], ['baja', 'Falta que bajen', n('baja')], ['pendiente', 'Subiendo', n('pendiente')], ['oficina', 'Solo en la oficina', n('oficina')]].filter(x => x[0] === 'todos' || x[2] || ARCH.f === x[0]); return F.length > 1 ? `<div class="erp-chips" role="group" aria-label="Filtrar archivos">${F.map(([k, t, c]) => `<button type="button" class="m-chip" data-ar-f="${k}" aria-pressed="${ARCH.f === k}">${t} · ${c}</button>`).join('')}</div>` : ''; };
+  const notasAr = d => d.notas.map(s => `<p class="erp-rtu-avisos w-ar-nota"><b>${esc(s.nombre)}</b> ${esc((s.resultado || {}).aviso || '')}${s.estado === 'fallo' ? ` <button type="button" class="m-btn m-btn-secundario m-btn-sm" data-ar-fallo="${esc(s.clave)}" data-ar-nom="${esc(s.nombre)}">Bajar el que subí</button>` : ''}</p>`).join('');
+  function redibAr(cn, d, todo) {
+    const firma = JSON.stringify([d.edita, d.L, d.notas, ARCH.f, ARCH.q]); if (!todo && ARCH.firma === firma) return; ARCH.firma = firma;
+    const y = window.scrollY, pon = (s, h) => { const e = cn.querySelector(s); if (e && e.innerHTML !== h) e.innerHTML = h; }; pon('[data-ar-notas]', notasAr(d)); pon('[data-ar-chips]', cabezaAr(d)); pon('[data-ar-lista]', listaAr(d)); pon('[data-ar-barra]', barraAr(d));
+    const b = cn.querySelector('[data-ar-busca]'); if (b) b.hidden = d.L.length <= 10 && !ARCH.q; const s = cn.querySelector('[data-ar-subir]'); if (s) s.hidden = !d.edita; if (window.scrollY !== y) window.scrollTo(0, y);
+  }
+  async function refrescarAr(ya) {
+    const a = activaAr(), cn = $('contenido'); if (S.vista !== 'aud-archivos' || !a || cn.dataset.arAud !== a.id || !cn.querySelector('[data-ar-lista]')) return;
+    try { const d = await traerArch(a.id, ya !== false); if (S.vista === 'aud-archivos' && cn.dataset.arAud === a.id && !cn.querySelector('.erp-acc-mas[open]')) redibAr(cn, d); } catch (e) { void e; }
+  }
+  function pulsoAr() { clearTimeout(ARCH.t); const a = activaAr(); if (S.vista !== 'aud-archivos' || !a) return; const d = ARCH.L.get(a.id), prisa = !d || d.L.some(x => x.estado === 'baja' || x.estado === 'pendiente'); ARCH.t = setTimeout(async () => { if (!document.hidden) await refrescarAr(true); pulsoAr(); }, CFG.cada || (prisa ? 10000 : 45000)); }
+  window.addEventListener('auditos-mira', () => { if (S.yo) refrescarAr(true); });
+  async function pintarArch() {
+    const cn = $('contenido'), a = activaAr(); ARCH.firma = '';
+    if (!a) { cn.innerHTML = encabezado('AuditOS', 'Archivos') + vacio('Abre una auditoría', 'En «Mis auditorías» toca «Abrir» y aquí verás sus archivos.'); return; }
+    if (cn.dataset.arAud !== a.id) { ARCH.marca.clear(); ARCH.q = ''; ARCH.f = 'todos'; } cn.dataset.arAud = a.id; const d0 = activaDe(a.id);
+    cn.innerHTML = encabezado(a.nombre || a.entidad, 'Archivos', '<button type="button" class="m-btn m-btn-primario m-btn-sm" data-ar-subir hidden>Subir archivos</button>') + `<div class="aud-app w-ar">${raicesDe(d0).length ? '' : '<p class="erp-rtu-avisos">Esta auditoría todavía no tiene carpeta en la oficina: se crea allá, en «Mis auditorías».</p>'}<div data-ar-notas></div><div class="w-ar-filtros"><div data-ar-chips></div><label class="erp-buscar-local" data-ar-busca hidden><span class="sr-only">Buscar archivo</span><input type="search" data-ar-q placeholder="Nombre o carpeta" value="${esc(ARCH.q)}"></label></div><div class="w-ar-barra" data-ar-barra></div><div data-ar-lista>${htmlBarra('Cargando archivos')}</div><p class="m-texto-suave">Lo que se guarda en la oficina llega aquí solo, y lo que subes aquí baja solo a su carpeta. Desde la web nada se borra. Debida diligencia, independencia, propuesta, contrato, facturación y lo confidencial no se muestran.</p><p><button type="button" class="m-btn m-btn-secundario m-btn-sm" data-ar-movs>Ver movimientos</button></p></div>`;
+    try { const d = await traerArch(a.id, true); if (S.vista !== 'aud-archivos' || cn.dataset.arAud !== a.id) return; redibAr(cn, d, true); if (ARCH.ve) { const t = ARCH.ve; ARCH.ve = ''; const g = [...cn.querySelectorAll('[data-ar-g]')].find(x => igualAr(x.dataset.arG).startsWith(igualAr(t))); if (g) { g.open = true; g.scrollIntoView({ block: 'start' }); } else aviso('Esa carpeta todavía no tiene archivos en la web.', 5000); } } catch (x) { const l = cn.querySelector('[data-ar-lista]'); if (l) l.innerHTML = vacio('No se pudo abrir', x.message); }
+    pulsoAr();
+  }
+  const datosAr = () => ARCH.L.get(($('contenido').dataset || {}).arAud) || { L: [], notas: [] };
+  async function variosAr(b) {
+    const aid = $('contenido').dataset.arAud, L = datosAr().L.filter(x => ARCH.marca.has(x.id) && abreAr(x)); if (!L.length) return;
+    if (L.reduce((n, x) => n + Number(x.tam), 0) > 200 * 1048576) { aviso('Juntos pesan más de 200 MB: marca menos.', 6000); return; } b.disabled = true; const t = b.textContent;
+    try {
+      if (L.length === 1) guardarBlob(await bajarArch(aid, L[0].id, 'bajar'), L[0].nombre);
+      else { await cargarScript('/app/lib/jszip/jszip.min.js'); const z = new window.JSZip(); let n = 0; for (const x of L) { b.textContent = `Bajando ${++n} de ${L.length}`; z.file(nomCar(x) + '/' + x.nombre, await bajarArch(aid, x.id, 'bajar')); } guardarBlob(await z.generateAsync({ type: 'blob' }), `Archivos ${(activaDe(aid).nombre || 'auditoría').replace(/[\\/:*?"<>|]+/g, ' ')}.zip`); }
+      ARCH.marca.clear(); ARCH.L.delete(aid); redibAr($('contenido'), await traerArch(aid, true), true);
+    } catch (x) { aviso(x.message, 7000); } if (b.isConnected) { b.disabled = false; b.textContent = t; }
+  }
+  async function movAr(x) {
+    const aid = $('contenido').dataset.arAud, f = abrirHoja(x ? 'Movimientos · ' + x.nombre : 'Movimientos', `<div class="erp-hoja-cuerpo">${htmlBarra('Cargando movimientos')}</div>`), c = f.querySelector('.erp-hoja-cuerpo'), T = { ver: 'lo abrió', bajar: 'lo bajó', subir: 'lo subió' };
+    try {
+      const L = await rpc('audweb_archivo_movimientos', { p_id: aid, p_archivo: x ? x.id : null }); if (!L.length) { c.innerHTML = vacio('Sin movimientos', 'Aquí queda quién abre, baja y sube desde la web.'); return; }
+      const fil = q => L.filter(m => limpioAr([m.quien, T[m.accion], m.nombre, hora(m.en)].join(' ')).includes(limpioAr(q))).map(m => `<li><b>${esc(m.quien || 'Sin nombre')} ${T[m.accion]}</b><small>${esc((x ? '' : m.nombre + ' · ') + hora(m.en))}</small></li>`).join('') || '<li>Nada con ese texto.</li>';
+      c.innerHTML = `${L.length > 10 ? '<label class="erp-buscar-local"><span class="sr-only">Buscar movimiento</span><input type="search" placeholder="Persona, archivo o fecha"></label>' : ''}<ul class="w-ar-movs">${fil('')}</ul>`; const q = c.querySelector('input'); if (q) q.addEventListener('input', () => { c.querySelector('ul').innerHTML = fil(q.value); });
+    } catch (y) { c.innerHTML = `<p class="erp-rtu-avisos">${esc(y.message)}</p>`; }
+  }
+  const escogerAr = (varios, fn) => { const i = document.createElement('input'); i.type = 'file'; i.multiple = varios; i.accept = '.pdf,.xls,.xlsx,.xlsm,.xlsb,.csv,.xml,.zip,.rar,.7z,.jpg,.jpeg,.png,.heic,.heif,.tif,.tiff,.webp,.txt,.rtf,.doc,.docx,.odt,.ods,.ppt,.pptx,.msg,.eml'; i.addEventListener('change', () => { if (i.files.length) fn([...i.files]); }); i.click(); };
+  function nuevaAr(x) {
+    const aid = $('contenido').dataset.arAud; escogerAr(false, async ([file]) => {
+      const e1 = extDe(x.nombre), e2 = extDe(file.name); if (e1 !== e2) { aviso(`Este es ${e1.toUpperCase()} y escogiste ${e2.toUpperCase()}: súbelo con «Subir archivos».`, 7000); return; }
+      const va = async como => { aviso('Subiendo ' + x.nombre + '…', 60000); try { const r = await subirUno(aid, x.raiz, x.carpeta, x.nombre, file, { como }); aviso(!r ? 'No se subió.' : r.estado === 'ya estaba' ? 'Es igual al que ya está: no se repitió.' : 'Listo: baja solo a la oficina. La versión anterior se guarda allá.', 6000); await refrescarAr(true); } catch (y) { aviso('No se pudo subir: ' + y.message, 9000); } };
+      const hoy = (await traerArch(aid, true).catch(() => datosAr())).L.find(y => y.id === x.id); va(hoy && hoy.viejo ? 'preguntar' : 'reemplazar');
+    });
+  }
+  function subirAr(FS) {
+    const aid = $('contenido').dataset.arAud, d0 = activaDe(aid), R = raicesDe(d0), de = datosAr().L, OP = []; if (!R.length) { aviso('Esta auditoría todavía no tiene carpeta en la oficina.', 6000); return; }
+    R.forEach(([z]) => { const fijas = z === 'permanente' ? CFG.permanente || [] : (d0.carpeta || {}).v === 2 ? CFG.carpetas || [] : [], L = [...new Set(['', ...fijas, ...de.filter(x => x.raiz === z).map(x => x.carpeta)])].filter(c => !privadoAr(c)).sort((p, q) => p.localeCompare(q, 'es', { numeric: true })); L.forEach(c => OP.push([z + '|' + c, nomCar({ raiz: z, carpeta: c }).split('/').join(' › ')])); });
+    const F = (FS || []).map(file => ({ file, st: '' })), f = abrirHoja('Subir archivos', `<div class="erp-hoja-cuerpo w-ar-subir"><div class="m-campo"><label for="arCar">¿En qué carpeta?</label><select class="m-entrada" id="arCar"><option value="">Escoge la carpeta</option>${OP.map(([k, t]) => `<option value="${esc(k)}">${esc(t)}</option>`).join('')}</select></div><button type="button" class="w-ar-zona" data-ar-esc><b>Escoger archivos</b><small>O suéltalos aquí. Hasta 50 MB cada uno.</small></button><ul class="w-ar-cola" data-ar-cola aria-live="polite"></ul></div>`, '<button type="button" class="m-btn m-btn-primario m-btn-sm" data-ar-va disabled>Subir</button>');
+    const cola = f.querySelector('[data-ar-cola]'), va = f.querySelector('[data-ar-va]'), car = f.querySelector('#arCar'), zona = f.querySelector('[data-ar-esc]'); let corre = false;
+    const pinta = () => { cola.innerHTML = F.map((x, i) => `<li data-e="${x.e || ''}">${chipArch(x.file.name)}<span class="w-ar-n"><b>${esc(x.file.name)}</b><small>${esc(pesoArch(x.file.size) + (x.st ? ' · ' + x.st : ''))}</small></span>${corre || x.e === 'ok' ? '' : `<button type="button" class="m-icono-btn" data-ar-fuera="${i}" aria-label="Quitar ${esc(x.file.name)} de la lista" title="Quitar de la lista"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`}</li>`).join(''); const n = F.filter(x => x.e !== 'ok').length; va.disabled = corre || !n || !car.value; va.textContent = n > 1 ? `Subir ${n} archivos` : 'Subir'; };
+    const mas = L => { L.forEach(file => { if (!F.some(x => x.file.name === file.name && x.file.size === file.size)) F.push({ file, st: '' }); }); pinta(); };
+    zona.addEventListener('click', () => escogerAr(true, mas)); ['dragover', 'dragleave', 'drop'].forEach(t => zona.addEventListener(t, e => { e.preventDefault(); zona.classList.toggle('sobre', t === 'dragover'); if (t === 'drop') mas([...e.dataTransfer.files]); }));
+    car.addEventListener('change', pinta); cola.addEventListener('click', e => { const b = e.target.closest('[data-ar-fuera]'); if (b && !corre) { F.splice(+b.dataset.arFuera, 1); pinta(); } });
+    va.addEventListener('click', async () => {
+      const [z, c] = [car.value.split('|')[0], car.value.slice(car.value.indexOf('|') + 1)], L = F.filter(x => x.e !== 'ok'), ctx = { quedan: L.length }; corre = true; car.disabled = true; zona.disabled = true;
+      for (const x of L) { ctx.quedan--; x.e = ''; x.st = 'Subiendo'; pinta(); try { const r = await subirUno(aid, z, c, x.file.name, x.file, { ctx, avance: p => { x.st = p ? `Subiendo ${p} %` : 'Preparando'; const s = cola.children[F.indexOf(x)]; if (s) s.querySelector('small').textContent = pesoArch(x.file.size) + ' · ' + x.st; } }); x.e = 'ok'; x.st = !r ? 'No se subió' : r.estado === 'ya estaba' ? 'Ya estaba igual' : r.nombre !== x.file.name ? `Listo: quedó como «${r.nombre}»` : 'Listo: baja solo a la oficina'; } catch (y) { x.e = 'mal'; x.st = y.message; } }
+      corre = false; if (f.isConnected) { car.disabled = false; zona.disabled = false; pinta(); } refrescarAr(true);
+    }); pinta();
+  }
+  $('contenido').addEventListener('click', e => {
+    if (S.vista !== 'aud-archivos') return; const t = e.target, cn = $('contenido'), fila = t.closest('[data-ar]'), x = fila && datosAr().L.find(y => y.id === fila.dataset.ar), es = s => t.closest(s), aid = cn.dataset.arAud; let b;
+    if ((b = es('[data-ar-f]'))) { ARCH.f = b.dataset.arF; redibAr(cn, datosAr()); const c = cn.querySelector(`[data-ar-f="${ARCH.f}"]`); if (c) c.focus({ preventScroll: true }); }
+    else if (es('[data-ar-subir]')) subirAr(); else if (es('[data-ar-movs]')) movAr(null); else if ((b = es('[data-ar-varios]'))) variosAr(b);
+    else if ((b = es('[data-ar-fallo]'))) bajarArch(aid, b.dataset.arFallo, 'bajar').then(z => guardarBlob(z, b.dataset.arNom)).catch(y => aviso(y.message, 7000));
+    else if (x && es('[data-ar-ver]')) verArch(Object.assign({ aid }, x)); else if (x && (b = es('[data-ar-bajar]'))) { b.disabled = true; bajarArch(aid, x.id, 'bajar').then(z => { guardarBlob(z, x.nombre); ARCH.L.delete(aid); traerArch(aid, true).catch(() => {}); }).catch(y => aviso(y.message, 7000)).finally(() => { b.disabled = false; }); }
+    else if (x && es('[data-ar-nueva]')) { es('details').open = false; nuevaAr(x); } else if (x && es('[data-ar-mov]')) { es('details').open = false; movAr(x); }
+  });
+  $('contenido').addEventListener('change', e => {
+    const t = e.target, cn = $('contenido'); if (S.vista !== 'aud-archivos') return;
+    if (t.matches('[data-ar-marca]')) { const id = t.closest('[data-ar]').dataset.ar; if (t.checked) ARCH.marca.add(id); else ARCH.marca.delete(id); cn.querySelector('[data-ar-barra]').innerHTML = barraAr(datosAr()); }
+    if (t.matches('[data-ar-todas]')) { filtraAr(datosAr().L).filter(abreAr).forEach(x => { if (t.checked) ARCH.marca.add(x.id); else ARCH.marca.delete(x.id); }); cn.querySelectorAll('[data-ar-marca]').forEach(c => { c.checked = ARCH.marca.has(c.closest('[data-ar]').dataset.ar); }); cn.querySelector('[data-ar-barra]').innerHTML = barraAr(datosAr()); const n = cn.querySelector('[data-ar-todas]'); if (n) n.focus({ preventScroll: true }); }
+  });
+  $('contenido').addEventListener('input', e => { if (S.vista === 'aud-archivos' && e.target.matches('[data-ar-q]')) { ARCH.q = e.target.value; redibAr($('contenido'), datosAr()); } });
+  $('contenido').addEventListener('toggle', e => { const g = e.target; if (g.matches && g.matches('[data-ar-g]') && !ARCH.q) { if (g.open) ARCH.cerradas.delete(g.dataset.arG); else ARCH.cerradas.add(g.dataset.arG); } }, true);
   async function contestar(op, x) {
     const ahora = new Date().toISOString();
     if (op === 'yo') return { yo: { email: S.yo.email, jefe: S.yo.jefe, puede: true, externo: false }, parche: true };
@@ -562,7 +757,7 @@
       let q = {}; try { q = JSON.parse((op && op.body) || '{}'); } catch (e) { q = {}; }
       try { return resp(await contestar(q.op, q)); } catch (e) { if (e.codigo === 401) salir(e.message); return resp({ error: e.message }, e.codigo || 503); }
     }
-    if (d.pathname === '/api/archivo') return resp({ error: ARCHIVO }, 403);
+    if (d.pathname === '/api/archivo') { try { const x = await hallarArch(d.searchParams.get('ruta'), d.searchParams.get('fid')), b = await bajarArch(x.aid, x.id, 'ver'); return respArch(b); } catch (e) { return resp({ error: e.message }, 404); } }
     if (d.pathname.startsWith('/api/')) return resp({ error: OFICINA }, 403);
     if (/^\/app\/auditos-datos\/(modelos|plantillas)\//.test(d.pathname)) { aviso('Los formatos para llenar se bajan en la oficina.', 5000); return resp({ error: 'Los formatos para llenar se bajan en la oficina.' }, 403); }
     const b = /^\/app\/auditos-datos\/([a-z-]+)\.json$/.exec(d.pathname);
@@ -572,12 +767,12 @@
     return red(u, op);
   };
   const abrirV = window.open.bind(window);
-  window.open = (u, ...r) => { if (/^\/api\//.test(String(u || ''))) { aviso(ARCHIVO, 5000); return null; } return abrirV(u, ...r); };
-  document.addEventListener('click', e => { const a = e.target && e.target.closest && e.target.closest('a[href^="/api/"], a[href*="/api/archivo"]'); if (a) { e.preventDefault(); e.stopPropagation(); aviso(ARCHIVO, 5000); } }, true);
+  window.open = (u, ...r) => { if (/^\/api\//.test(String(u || ''))) { abrirLiga(u); return null; } return abrirV(u, ...r); };
+  document.addEventListener('click', e => { const a = e.target && e.target.closest && e.target.closest('a[href^="/api/"], a[href*="/api/archivo"]'); if (a) { e.preventDefault(); e.stopPropagation(); abrirLiga(a.getAttribute('href')); } }, true);
 
   const AU = () => window.MonterrosoAuditos;
-  const gruposDe = () => AU().grupos(), itemDe = id => gruposDe().flatMap(g => g.items).find(i => i.id === id);
-  const SIN_WEB = new Set(['aud-propuestas', 'aud-propcli', 'aud-horas', 'aud-legal', 'aud-indep', 'aud-expedientes', 'aud-planilla', 'aud-portal', 'aud-mesa', 'aud-confidencial', 'aud-tarifario', 'aud-ddc', 'aud-nube', 'aud-nubetodo', 'aud-quien', 'aud-firma', 'aud-mandato', 'aud-log', 'aud-sug']), NO_WEB = { 'aud-sug': ['Se ve en la oficina', 'Los permisos y licencias se revisan contra la carpeta del cliente. Se verán aquí cuando los archivos también suban a la web.'], 'aud-log': ['Se ve en la oficina', 'La bitácora completa se guarda en la oficina.'] };
+  const gruposDe = () => AU().grupos().map(g => g.modo === 'auditos' && g.grupo === 'Este cliente' ? Object.assign({}, g, { items: g.items.concat([{ id: 'aud-archivos', txt: 'Archivos', ico: 'documentos', permiso: 'auditos' }]) }) : g), itemDe = id => gruposDe().flatMap(g => g.items).find(i => i.id === id);
+  const SIN_WEB = new Set(['aud-propuestas', 'aud-propcli', 'aud-horas', 'aud-legal', 'aud-indep', 'aud-expedientes', 'aud-planilla', 'aud-portal', 'aud-mesa', 'aud-confidencial', 'aud-tarifario', 'aud-ddc', 'aud-nube', 'aud-nubetodo', 'aud-quien', 'aud-firma', 'aud-mandato', 'aud-log', 'aud-sug']), NO_WEB = { 'aud-sug': ['Se ve en la oficina', 'Los permisos y licencias se revisan contra la carpeta completa del cliente, que está en la oficina.'], 'aud-log': ['Se ve en la oficina', 'La bitácora completa se guarda en la oficina.'] };
   const hermanasDe = () => AU().hermanas().map(f => f.filter(([v]) => !SIN_WEB.has(v)));
   const htmlHermanas = () => { const f = hermanasDe().find(l => l.some(([v]) => v === S.vista)); return !f || f.length < 2 ? '' : `<nav class="erp-procesos erp-hermanas" role="tablist" aria-label="Partes de esta pantalla">${f.map(x => `<button type="button" role="tab" aria-selected="${x[0] === S.vista}" data-herm="${x[0]}" data-herm-sub=""><span>${esc(x[2])}</span></button>`).join('')}</nav>`; };
   const encabezado = (et, titulo, boton) => `<div class="m-encabezado-pantalla"><div><span class="m-etiqueta">${esc(et)}</span><span class="erp-enc-tit"><b>${esc(titulo)}</b></span></div>${boton || ''}</div>${htmlHermanas()}`;
@@ -602,7 +797,7 @@
   function marcar() { const it = itemDe(S.vista), act = (it && it.padre) || S.vista; $('menu').querySelectorAll('a[data-vista]').forEach(a => a.dataset.vista === act ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); AU().marcar($('menu'), S.vista); }
   function cerrarMenu() { const app = $('vApp'); app.removeAttribute('data-menu-abierto'); $('velo').classList.remove('ver'); $('bmMenu').setAttribute('aria-expanded', 'false'); }
   function ir(vista, op) {
-    op = op || {}; cerrarMenu(); const P = AU().pantallas();
+    op = op || {}; cerrarMenu(); const P = Object.assign({}, AU().pantallas(), { 'aud-archivos': pintarArch });
     if (!P[vista]) { aviso(OFICINA, 4000); return; }
     const misma = vista === S.vista && op.pintado !== true; S.vista = vista; if (!misma) { QU.ancla = null; $('contenido').style.minHeight = ''; }
     const it = itemDe(vista), g = gruposDe().find(x => x.items.some(i => i.id === vista)), m = it && it.ambos ? AU().modoAmbos(S.modo) : g ? g.modo : S.modo;
@@ -625,7 +820,7 @@
     S, DEMO, esc, aviso, encabezado, ir, vacio, normal, htmlBarra, Q, abrirHoja, cliDe, nombreCli, nombreReg, textoCli, limpiaNit, hoyISO, nombreMes, codigoFirma, campoBuscaCliente, enlazarBuscaCliente, bajarArchivo, cargarScript, selloSVG,
     iniciales: () => iniciales(S.yo.nombre), confirmar: confirmarERP, token: async () => 'web', alCambiar: () => { if (listo) { pintarMenu(); barra(); } },
     borrAud: { leer: async () => null, guardar: async () => { throw new Error(OFICINA); } },
-    subirAud: async () => { throw new Error(SUBIR); }, abrirCarpetaRel: async () => { throw new Error(ARCHIVO); }
+    subirAud: subirArch, abrirCarpetaRel: irCarpeta
   }, ERP_VACIO);
   const A = new Proxy(API, { get: (o, k) => k in o || typeof k === 'symbol' || k === 'then' ? o[k] : (...x) => { void x; aviso(OFICINA, 5000); return Promise.resolve(null); }, has: () => true });
 
@@ -685,8 +880,8 @@
     await ponerColor();
     $('uIniciales').textContent = iniciales(S.yo.nombre); $('uNombre').textContent = S.yo.nombre;
     $('uRol').textContent = S.yo.jefe ? 'Administración' : 'Equipo de auditoría'; await cargarLista(); await recuperar(); ver('vApp'); S.modo = 'auditos'; S.vista = 'aud-auditorias';
-    await AU().iniciar(A); listo = true;
-    const h = location.hash.slice(1); pintarMenu(); ir(AU().pantallas()[h] ? h : 'aud-auditorias', { pintado: true });
+    await AU().iniciar(A); listo = true; if (window.MonterrosoAudLegal) window.MonterrosoAudLegal.verDoc = verArch;
+    const h = location.hash.slice(1); pintarMenu(); ir(AU().pantallas()[h] || h === 'aud-archivos' ? h : 'aud-auditorias', { pintado: true });
   }
   async function salir(motivo, ya) {
     if (!motivo && S.yo && faltan().length && !ya) { confirmarERP('Hay cambios sin guardar', 'Si cierras la sesión ahora, se pierden.', 'Cerrar sesión', () => salir('', true)); return; } RED.sale = true; if (S.yo && !motivo) { try { sessionStorage.removeItem(llavePend()); } catch (e) { void e; } }
