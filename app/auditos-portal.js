@@ -83,7 +83,7 @@ window.MonterrosoAudPortal = (() => {
     return c.toDataURL('image/png');
   }
   async function demoNube(op, x) {
-    const D = Z.demo || (Z.demo = { buzon: [], fir: [], acc: { miembros: [{ usuario_id: 'du1', nombre: 'María José Pérez López', correo: 'gerencia@ejemplo.com', rol: 'admin', area: '', activo: true, desde: new Date(Date.now() - 20 * 864e5).toISOString() }], invitaciones: [] }, pub: null, ult: null });
+    const D = Z.demo || (Z.demo = { buzon: [], fir: [], acc: { miembros: [{ usuario_id: 'du1', nombre: 'Contacto Ejemplo 1', correo: 'gerencia@ejemplo.com', rol: 'admin', area: '', activo: true, desde: new Date(Date.now() - 20 * 864e5).toISOString() }], invitaciones: [] }, pub: null, ult: null });
     const ahora = new Date().toISOString();
     if (op === 'estado') return { conectado: true, publica: 'https://su-portal.ejemplo/', ultima: D.ult, demo: true };
     if (op === 'accesos') return JSON.parse(JSON.stringify(D.acc));
@@ -92,12 +92,12 @@ window.MonterrosoAudPortal = (() => {
     if (op === 'publicar') {
       D.pub = x.items;
       const v = x.items.find(i => i.clase === 'visita' && i.datos.tipo !== 'autoeval' && (i.datos.secciones || []).length), h = x.items.find(i => i.clase === 'recomendacion'), r = x.items.find(i => i.clase === 'requerimiento'), vis = x.items.filter(i => i.clase === 'visita' && i.datos.tipo !== 'autoeval'), ae = x.items.find(i => i.datos && i.datos.tipo === 'autoeval');
-      const meter = (tipo, ref, datos, area_id) => D.buzon.push({ id: nid('db'), empresa_id: x.cliente_id, auditoria_id: x.auditoria_id, tipo, ref, area_id: area_id || null, datos, hash: '', enviado_nombre: 'María José Pérez López', enviado: ahora });
+      const meter = (tipo, ref, datos, area_id) => D.buzon.push({ id: nid('db'), empresa_id: x.cliente_id, auditoria_id: x.auditoria_id, tipo, ref, area_id: area_id || null, datos, hash: '', enviado_nombre: 'Contacto Ejemplo 1', enviado: ahora });
       if (v && !D.buzon.some(b => b.ref === v.id)) { const rr = {}; (v.datos.secciones || []).forEach(([, Q], si) => Q.forEach((q, qi) => { if (qi < 3) rr[si + '.' + qi] = qi === 1 ? { r: 'no', n: 'Se atrasó por vacaciones de la contadora; se pone al día este mes.' } : { r: 'si' }; })); meter('checklist', v.id, { visita_id: v.datos.visita_id, area_id: v.datos.area_id, area: v.datos.area, fecha: v.datos.fecha, r: rr }, v.area_id); }
       if (ae && AE() && !D.buzon.some(b => b.ref === ae.id)) meter('checklist', ae.id, AE().demoResp(ae), ae.area_id);
       if (h && !D.buzon.some(b => b.ref === h.id)) meter('plan', h.id, { hallazgo_id: h.datos.hallazgo_id, n: h.datos.n, titulo: h.datos.titulo, resp_h: 'Estamos de acuerdo. Ya se nombró a la persona responsable.', acciones: (h.datos.acciones || []).map((c, i) => ({ accion_id: c.id, avance: i ? 0 : 50, estado: i ? c.estado : 'proceso', texto: i ? '' : 'Ya se hizo la mitad. Falta la firma de la gerencia.', fecha: '' })) }, h.area_id);
       if (r && !D.buzon.some(b => b.ref === r.id)) meter('requerimiento', r.id, { req_id: r.datos.req_id, pregunta: r.datos.texto, texto: 'Lo pedido va en esta respuesta: cuenta monetaria Q 85,420.10 y ahorro Q 12,300.00 al cierre del mes. Firman la gerencia y el contador.' }, r.area_id);
-      if (vis.length && !D.buzon.some(b => b.tipo === 'arqueo')) meter('arqueo', '', { caja: 'Caja general', quien: 'Usuario Ejemplo', fecha: hoy(), hora: '17:30', c: { '100': '12', '50': '6', '20': '9', '5': '4', '1': '7' }, cheq: '450.00', vales: '125.50', libros: '2,302.50', nota: 'Arqueo del cierre del día.' });
+      if (vis.length && !D.buzon.some(b => b.tipo === 'arqueo')) meter('arqueo', '', { caja: 'Caja general', quien: 'Contacto Ejemplo 2', fecha: hoy(), hora: '17:30', c: { '100': '12', '50': '6', '20': '9', '5': '4', '1': '7' }, cheq: '450.00', vales: '125.50', libros: '2,302.50', nota: 'Arqueo del cierre del día.' });
       for (const b of D.buzon) if (!b.hash) b.hash = await sha(JSON.stringify(b.datos));
       return { n: x.items.length, demo: true };
     }
@@ -106,7 +106,7 @@ window.MonterrosoAudPortal = (() => {
     if (op === 'bajar') {
       for (const f of D.fir.filter(y => y.estado === 'pendiente')) {
         let doc = {}; try { doc = JSON.parse(f.documento); } catch (e) { doc = {}; }
-        const e0 = doc.entrevistado || {}, nombre = e0.nombre && e0.nombre.includes(' ') ? e0.nombre : 'María José Pérez López', cargo = e0.cargo || 'Gerente general', dpi = '2546781230101', imagen = demoFirmaImg(), firmado = new Date().toISOString().slice(0, 19) + 'Z';
+        const e0 = doc.entrevistado || {}, nombre = e0.nombre && e0.nombre.includes(' ') ? e0.nombre : 'Contacto Ejemplo 1', cargo = e0.cargo || 'Gerente general', dpi = '2546781230101', imagen = demoFirmaImg(), firmado = new Date().toISOString().slice(0, 19) + 'Z';
         f.firma = { nombre, cargo, dpi, imagen, firmado, ip: '', equipo: 'Demostración', zona: 'America/Guatemala', constancia: CONSTANCIA };
         f.firma_hash = await sha([f.doc_hash, nombre, cargo, dpi, firmado, await sha(imagen)].join('|')); f.estado = 'firmada';
       }
