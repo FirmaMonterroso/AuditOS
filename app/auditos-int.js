@@ -7,7 +7,7 @@ window.MonterrosoAudInt = (() => {
   const nrm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
   const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
   const MCORTO = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
-  const FORMAS = [['completa', 'Interna completa', 'Todas las áreas del universo, plan anual, comité e informe anual.'], ['parcial', 'Interna parcial', 'Solo las áreas que el cliente escogió (las marcadas «En el alcance»).'], ['inspecciones', 'Inspecciones', 'Visitas cortas y recurrentes con checklist y acta; el plan reparte las áreas en las visitas.'], ['evento', 'Por evento', 'Una revisión especial (fraude, faltante, investigación); el universo sirve para ubicar el caso.']];
+  const FORMAS = [['completa', 'Interna completa', 'Todas las áreas del universo, plan anual, comité e informe anual.'], ['parcial', 'Interna parcial', 'Solo las áreas que el cliente escogió.'], ['inspecciones', 'Inspecciones', 'Visitas cortas y recurrentes con checklist y acta; el plan reparte las áreas en las visitas.'], ['evento', 'Por evento', 'Una revisión especial (fraude, faltante, investigación); el universo sirve para ubicar el caso.']];
   const TIPOS = [['area', 'Área'], ['proceso', 'Proceso'], ['sucursal', 'Sucursal'], ['sistema', 'Sistema'], ['proyecto', 'Proyecto']];
   const IMP = ['', 'Muy bajo: casi no afecta', 'Bajo: afecta poco y se corrige rápido', 'Moderado: afecta resultados o a un área', 'Alto: afecta a la empresa, multas o pérdidas importantes', 'Muy alto: pone en riesgo la empresa o su permiso para operar'];
   const PROB = ['', 'Rara: casi nunca pasa', 'Poco probable: ha pasado alguna vez', 'Posible: puede pasar este año', 'Probable: pasa con frecuencia', 'Casi segura: ya está pasando'];
@@ -50,7 +50,8 @@ window.MonterrosoAudInt = (() => {
   const anioDe = (S, a) => +(I(S).anio || I(S).plan.anio || a.anio) || new Date().getFullYear();
   const I = S => { const x = S.int = S.int || {}; x.u = Array.isArray(x.u) ? x.u : []; x.plan = x.plan || {}; x.plan.it = x.plan.it || {}; x.forma = x.forma || 'completa'; return x; };
   const vivos = S => I(S).u.filter(x => !x.q);
-  const enAlc = (S, x) => I(S).forma !== 'parcial' || !!x.alc;
+  const acota = S => { const X = I(S); return X.acota == null ? X.forma === 'parcial' : !!X.acota; };
+  const enAlc = (S, x) => !acota(S) || !!x.alc;
 
   async function cargar(a) {
     const l = (await pedir('leer', { tabla: 'aud_estado', cliente_id: a.cliente_id, auditoria_id: a.id })).data || [];
@@ -86,7 +87,8 @@ window.MonterrosoAudInt = (() => {
   }
   function armarPlan(S, a, todo) {
     const P = I(S).plan, anio = anioDe(S, a), carga = Array(12).fill(0);
-    const L = vivos(S).filter(x => enAlc(S, x)).sort((p, q) => (q.imp * q.prob) - (p.imp * p.prob));
+    const L = vivos(S).filter(x => enAlc(S, x)).sort((p, q) => (q.imp * q.prob) - (p.imp * p.prob)), G = P.guard = P.guard || {};
+    L.forEach(x => { if (G[x.id] && !P.it[x.id]) P.it[x.id] = G[x.id]; delete G[x.id]; });
     if (!todo) L.forEach(x => { const it = P.it[x.id]; if (it && it.mano) (it.m || []).forEach(m => { carga[m - 1] += +it.h || 0; }); });
     const hueco = (de, a2) => { let b = de; for (let m = de; m <= a2; m++) if (carga[m - 1] < carga[b - 1]) b = m; return b; };
     L.forEach(x => {
@@ -94,7 +96,7 @@ window.MonterrosoAudInt = (() => {
       const v = veces(x, anio), h = HORAS[nivel(x)] || 8, m = v === 2 ? [hueco(1, 6), hueco(7, 12)] : v === 1 ? [hueco(1, 12)] : [];
       m.forEach(k => { carga[k - 1] += h; }); P.it[x.id] = { m, h: m.length ? h : 0, mano: false };
     });
-    Object.keys(P.it).forEach(id => { if (!L.find(x => x.id === id)) delete P.it[id]; });
+    Object.keys(P.it).forEach(id => { if (L.find(x => x.id === id)) return; if (P.it[id].mano && vivos(S).some(x => x.id === id)) G[id] = P.it[id]; delete P.it[id]; });
     P.anio = anio; P.armado = new Date().toISOString(); P.por = A.iniciales();
   }
 
@@ -114,8 +116,76 @@ window.MonterrosoAudInt = (() => {
   function dibujar(cn) { if (Z.vista === 'aud-planint') dibPlan(cn); else dibUni(cn); paso(cn, Z.vista === 'aud-planint' ? 'aud-planint' : 'aud-universo', Z.S, Z.a); }
 
   function htmlForma(S) {
-    const f = I(S).forma, e2 = ed();
-    return `<section class="aud-card aud-in-forma"><div class="aud-in-ft"><b>Forma del servicio</b><small>${esc((FORMAS.find(x => x[0] === f) || FORMAS[0])[2])}</small></div><div class="erp-chips" role="group" aria-label="Forma del servicio">${FORMAS.map(([k, n, d]) => `<button type="button" class="m-chip" data-in-forma="${k}" aria-pressed="${f === k}" title="${esc(d)}" ${e2 ? '' : 'disabled'}>${esc(n)}</button>`).join('')}</div></section>`;
+    const F = FORMAS.find(x => x[0] === I(S).forma) || FORMAS[0], V = vivos(S), d = V.filter(x => enAlc(S, x)).length, f = V.length - d;
+    return `<section class="aud-card aud-in-forma"><p title="${esc(F[2])}"><span>Forma del servicio</span> <b>${esc(F[1])}</b>${acota(S) && V.length ? ` <small>${d} ${d === 1 ? 'área' : 'áreas'} en el alcance${f ? ` · ${f} fuera` : ''}</small>` : ''}</p>${ed() ? bt('Cambiar', 'data-in-cforma', 'Cambia la forma del servicio y, si quieres, adapta el universo') : ''}</section>`;
+  }
+
+  const VISITA = new Set(['teso', 'inv', 'act', 'suc', 'legal', 'nomina']);
+  const unas = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+  const nombres = l => l.length ? l.slice(0, 8).map(x => esc(x.n)).join(', ') + (l.length > 8 ? ` y ${l.length - 8} más` : '') : 'ninguna';
+  function marcaIni(S, f) {
+    const mismo = I(S).forma === f && acota(S);
+    return new Set(vivos(S).filter(x => f === 'parcial' || mismo ? !!x.alc : f === 'inspecciones' ? VISITA.has(x.k) || x.t === 'sucursal' : f === 'evento' ? x.k === 'fraude' : true).map(x => x.id));
+  }
+  function hojaForma(cn) {
+    const S = Z.S, X = I(S), V = vivos(S).slice().sort((p, q) => q.imp * q.prob - p.imp * p.prob), hayPlan = Object.keys(X.plan.it).length > 0, ap = X.plan.aprob, marcas = {};
+    const faltan = X.u.length ? sugeridos(Z.a).filter(s => !X.u.some(x => x.k === s.k)) : [];
+    const VS = ((X.vis || {}).v || []).filter(v => v.estado !== 'cancelada'), HS = (X.hal || []).filter(h => !h.q);
+    const hoja = A.abrirHoja('Forma del servicio', `<form class="erp-hoja-cuerpo aud-in-cf" data-in-cf novalidate>
+      <div class="aud-in-ops" role="radiogroup" aria-label="Forma del servicio">${FORMAS.map(([k, n, d]) => `<label class="aud-in-op"><input type="radio" name="forma" value="${k}" ${X.forma === k ? 'checked' : ''}><span><b>${esc(n)}</b><small>${esc(d)}</small></span>${X.forma === k ? '<span class="aud-chip">Actual</span>' : ''}</label>`).join('')}</div>
+      <div class="aud-in-prev" data-cf-prev></div></form>`,
+      '<button type="button" class="m-btn m-btn-secundario m-btn-sm" data-cf-dejar title="Cambia solo la forma del servicio; las áreas y el plan siguen como están">Dejar el universo como está</button><button type="button" class="m-btn m-btn-primario m-btn-sm" data-cf-ok title="Cambia la forma y guarda las áreas que quedan en el alcance">Adaptar el universo</button>');
+    const fm = hoja.querySelector('[data-in-cf]'), prev = hoja.querySelector('[data-cf-prev]'), bD = hoja.querySelector('[data-cf-dejar]'), bO = hoja.querySelector('[data-cf-ok]'), bC = hoja.querySelector('.erp-hoja-pie [data-cerrar]');
+    if (bC) { bC.textContent = 'Cancelar'; bC.title = 'Cierra sin cambiar nada'; }
+    const cual = () => fm.forma.value, sel = () => marcas[cual()] || (marcas[cual()] = marcaIni(S, cual()));
+    const tiene = x => [VS.filter(v => (v.areas || []).includes(x.id)).length, HS.filter(h => h.aid === x.id).length];
+    function cuenta() {
+      const f = cual(), M = sel(), box = prev.querySelector('[data-cf-res]'), n = prev.querySelector('[data-cf-n]'), to = prev.querySelector('[data-cf-todas]'), vis = [...prev.querySelectorAll('[data-cf-a]')].filter(c => !c.closest('label').hidden);
+      const den = x => f === 'completa' || M.has(x.id), ent = V.filter(x => den(x) && !enAlc(S, x)), sal = V.filter(x => !den(x) && enAlc(S, x)), su = prev.querySelector('[data-cf-sug]'), ms = su && su.checked ? faltan : [];
+      if (n) n.textContent = `${M.size} en el alcance · ${V.length - M.size} fuera`;
+      if (to) { const k = vis.filter(c => c.checked).length; to.checked = !!vis.length && k === vis.length; to.indeterminate = k > 0 && k < vis.length; }
+      if (box) box.innerHTML = `<p><b>Entran:</b> ${nombres(ent.concat(ms))}</p><p><b>Salen:</b> ${nombres(sal)}</p>`;
+    }
+    function dib() {
+      const f = cual(), igual = f === X.forma, nada = !V.length, ya = igual && f === 'completa' && !acota(S) && !faltan.length;
+      bD.hidden = igual || nada; bO.textContent = nada ? 'Cambiar la forma' : 'Adaptar el universo'; bO.disabled = ya || (igual && nada);
+      const plan = hayPlan && !nada ? `<label class="aud-in-chk aud-in-cplan"><input type="checkbox" name="plan" ${ap ? '' : 'checked'}><span><b>Actualizar también el plan anual</b><small>Lo que cambiaste a mano se conserva. Las áreas que salen dejan de tener meses; si regresan, vuelven con lo que les habías puesto a mano.</small>${ap ? `<small class="aud-in-cap">El plan se aprobó el ${fdl(ap.f)}. Si lo actualizas, la aprobación se queda con esa fecha: revisa si toca aprobarlo otra vez.</small>` : ''}</span></label>` : '';
+      const pie = `<div class="aud-in-camb" data-cf-res aria-live="polite"></div><p class="m-texto-suave">No se borra nada: las áreas que quedan fuera siguen en el universo con su riesgo, sus visitas, sus hallazgos y sus papeles.</p>`;
+      if (nada) prev.innerHTML = '<p class="m-texto-suave">Todavía no hay áreas en el universo: solo cambia la forma del servicio.</p>';
+      else if (ya) prev.innerHTML = '<p class="m-texto-suave">Así está hoy. Escoge otra forma para ver qué cambia.</p>';
+      else if (f === 'completa') prev.innerHTML = `<h3>Qué cambia en el universo</h3><p>${V.length === 1 ? 'La única área del universo queda' : `Las ${V.length} áreas del universo quedan`} en el alcance.</p>${faltan.length ? `<label class="aud-in-chk"><input type="checkbox" data-cf-sug checked><span><b>Agregar también ${unas(faltan.length, 'sugerida que falta', 'sugeridas que faltan')}</b><small>Por el giro y los rasgos, con su riesgo sugerido. Las que quitaste no regresan.</small></span></label>` : ''}${plan}${pie}`;
+      else prev.innerHTML = `<h3>${f === 'evento' ? 'Dónde ocurrió el caso' : f === 'inspecciones' ? 'Qué áreas se visitan' : 'Qué áreas escogió el cliente'}</h3>${plan}
+        <div class="aud-in-cbar"><label class="aud-in-chk"><input type="checkbox" data-cf-todas><span>Marcar todas</span></label><small data-cf-n aria-live="polite"></small></div>
+        ${V.length > 12 ? '<label class="erp-buscar-local"><span class="sr-only">Buscar un área</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" data-cf-q placeholder="Buscar un área" autocomplete="off"></label>' : ''}
+        <div class="aud-in-cl">${V.map(x => { const [v, h] = tiene(x); return `<label class="aud-in-ca" data-n="${esc(nrm(x.n))}"><input type="checkbox" data-cf-a="${x.id}" ${sel().has(x.id) ? 'checked' : ''}><span><b>${esc(x.n)}</b><small>${[(TIPOS.find(t => t[0] === x.t) || TIPOS[0])[1], x.sug ? '' : 'Agregada a mano', v ? unas(v, 'visita', 'visitas') : '', h ? unas(h, 'hallazgo', 'hallazgos') : ''].filter(Boolean).join(' · ')}</small></span>${chipN(x)}</label>`; }).join('')}</div>
+        <p class="m-texto-suave" data-cf-sin hidden>Ningún área con ese nombre.</p>${pie}`;
+      cuenta();
+    }
+    fm.addEventListener('submit', e => e.preventDefault());
+    fm.addEventListener('change', e => {
+      const c = e.target;
+      if (c.name === 'forma') { dib(); return; }
+      if (c.dataset.cfA) { if (c.checked) sel().add(c.dataset.cfA); else sel().delete(c.dataset.cfA); }
+      if ('cfTodas' in c.dataset) prev.querySelectorAll('[data-cf-a]').forEach(k => { if (k.closest('label').hidden) return; k.checked = c.checked; if (c.checked) sel().add(k.dataset.cfA); else sel().delete(k.dataset.cfA); });
+      cuenta();
+    });
+    fm.addEventListener('input', e => { if (!('cfQ' in e.target.dataset)) return; const q = nrm(e.target.value); let n = 0; prev.querySelectorAll('.aud-in-ca').forEach(r => { r.hidden = !!q && !r.dataset.n.includes(q); if (!r.hidden) n++; }); prev.querySelector('[data-cf-sin]').hidden = n > 0; cuenta(); });
+    const guarda = async (fn, txt) => {
+      if (bO.disabled && bD.disabled) return; const foto = JSON.stringify(X), antes = [bD.disabled, bO.disabled]; bD.disabled = bO.disabled = true; fn();
+      if (await enCola()) { hoja.remove(); A.aviso(txt(), 7000); quieto(cn, () => dibujar(cn)); } else { S.int = JSON.parse(foto); hoja.remove(); quieto(cn, () => dibujar(cn)); }
+    };
+    const nom = f => (FORMAS.find(x => x[0] === f) || FORMAS[0])[1];
+    bD.addEventListener('click', () => { const f = cual(); guarda(() => { const era = acota(S); if (f === 'parcial' && !era) vivos(S).forEach(x => { x.alc = true; }); X.forma = f; X.acota = f === 'parcial' || era; }, () => `Forma del servicio: ${nom(f)}. El universo y el plan quedaron como estaban.`); });
+    bO.addEventListener('click', () => {
+      const f = cual(), M = sel(), su = prev.querySelector('[data-cf-sug]'), conP = !!(fm.plan && fm.plan.checked);
+      if (V.length && f !== 'completa' && !M.size) { A.aviso('Marca al menos un área.', 4000); return; }
+      guarda(() => {
+        if (f === 'completa') { X.forma = f; X.acota = false; if (su && su.checked) agregarSug(S, Z.a); }
+        else { vivos(S).forEach(x => { x.alc = M.has(x.id); }); X.forma = f; X.acota = V.length > 0 || f === 'parcial'; }
+        if (conP) armarPlan(S, Z.a, false);
+      }, () => !V.length ? `Forma del servicio: ${nom(f)}.` : `Forma del servicio: ${nom(f)}. ${unas(vivos(S).filter(x => enAlc(S, x)).length, 'área queda', 'áreas quedan')} en el alcance${conP ? ' y el plan se actualizó' : hayPlan ? '; el plan quedó como estaba' : ''}.`);
+    });
+    dib(); const r = fm.querySelector('[name="forma"]:checked'); if (r) r.focus({ preventScroll: true });
   }
 
   function dibUni(cn) {
@@ -129,7 +199,7 @@ window.MonterrosoAudInt = (() => {
     const kp = (l, v, s) => `<div class="aud-card aud-kpi"><span class="aud-eti">${l}</span><b>${v}</b>${s ? `<small>${s}</small>` : ''}</div>`;
     const kpis = vacio ? '' : `<div class="aud-kpis">${kp('En el universo', V.length, Q.length ? `${Q.length} ${Q.length === 1 ? 'quitada' : 'quitadas'}` : 'áreas y procesos')}${kp('Riesgo alto', cnt.Alto, 'Se revisan 2 veces al año')}${kp('Riesgo medio', cnt.Medio, 'Una vez al año')}${kp('Riesgo bajo', cnt.Bajo, cnt[''] ? cnt[''] + ' sin calificar' : 'Cada 2 años')}</div>`;
     const F = { todas: ['Todas', V], Alto: ['Alto', V.filter(x => nivel(x) === 'Alto')], Medio: ['Medio', V.filter(x => nivel(x) === 'Medio')], Bajo: ['Bajo', V.filter(x => nivel(x) === 'Bajo')] };
-    if (X.forma === 'parcial') F.fuera = ['Fuera del alcance', V.filter(x => !x.alc)];
+    if (acota(S)) F.fuera = ['Fuera del alcance', V.filter(x => !x.alc)];
     if (Q.length) F.q = ['Quitadas', Q];
     if (!F[Z.f]) Z.f = 'todas';
     const lista = vacio ? '' : `<section class="aud-card"><div class="aud-in-lcab"><h3>Áreas y procesos</h3><div class="aud-in-acc">${faltan && e2 ? bt(`Sugerir lo que falta (${faltan})`, 'data-in-armar', 'Agrega solo las sugeridas que todavía no están; no regresa las quitadas') : ''}${bt('＋ Agregar', 'data-in-nuevo', 'Agrega un área, proceso, sucursal o sistema', '', e2 ? '' : 'disabled')}</div></div>
@@ -146,7 +216,7 @@ window.MonterrosoAudInt = (() => {
     return M.slice().sort((p, r) => (r.imp * r.prob) - (p.imp * p.prob) || String(p.n).localeCompare(String(r.n))).map(x => {
       const tipo = (TIPOS.find(t => t[0] === x.t) || TIPOS[0])[1];
       const sub = x.q ? `Quitada el ${fdl(x.q.en)} por ${esc(x.q.por)}${x.q.motivo ? ' · ' + esc(x.q.motivo) : ''}` : [tipo, x.sug && x.sug.por ? 'Sugerida: ' + esc(x.sug.por) : 'Agregada a mano', x.ult ? 'Última revisión ' + mesTx(x.ult) : 'Sin revisión anterior', x.resp ? 'Responsable: ' + esc(x.resp) : ''].filter(Boolean).join(' · ');
-      const est = x.q ? '<span class="aud-chip">Quitada</span>' : chipN(x) + (I(S).forma === 'parcial' ? (x.alc ? '<span class="aud-chip ok">En el alcance</span>' : '<span class="aud-chip">Fuera del alcance</span>') : '');
+      const est = x.q ? '<span class="aud-chip">Quitada</span>' : chipN(x) + (acota(S) ? (x.alc ? '<span class="aud-chip ok">En el alcance</span>' : '<span class="aud-chip">Fuera del alcance</span>') : '');
       const acc = x.q ? bt('Meterla igual', `data-in-meter="${x.id}"`, 'La regresa al universo tal como estaba', '', e2 ? '' : 'disabled') : `<button type="button" class="m-icono-btn aud-in-lapiz" data-in-ed="${x.id}" title="Cambia el nombre, el riesgo, la última revisión o el responsable" aria-label="Editar ${esc(x.n)}" ${e2 ? '' : 'disabled'}>${lapiz}</button>${bt('Quitar', `data-in-quitar="${x.id}"`, 'La saca del universo y del plan; queda en «Quitadas» con «Meterla igual»', '', e2 ? '' : 'disabled')}`;
       return `<div class="aud-in-fila${x.q ? ' q' : ''}"><div class="aud-in-n"><b>${esc(x.n)}</b><small>${sub}</small></div><div class="aud-in-est">${est}</div><div class="aud-in-acc">${acc}</div></div>`;
     }).join('');
@@ -162,7 +232,7 @@ window.MonterrosoAudInt = (() => {
       <label class="erp-campo"><span>Impacto</span><select name="imp">${opt(IMP, o.imp)}</select></label>
       <label class="erp-campo"><span>Probabilidad</span><select name="prob">${opt(PROB, o.prob)}</select></label>
       <label class="erp-campo"><span>Última revisión</span><input type="month" name="ult" value="${esc(o.ult)}"></label>
-      ${I(Z.S).forma === 'parcial' ? `<label class="erp-campo aud-in-chk"><input type="checkbox" name="alc" ${o.alc ? 'checked' : ''}><span>En el alcance que escogió el cliente</span></label>` : ''}
+      ${acota(Z.S) ? `<label class="erp-campo aud-in-chk"><input type="checkbox" name="alc" ${o.alc ? 'checked' : ''}><span>En el alcance del servicio</span></label>` : ''}
       <label class="erp-campo aud-cn-ancho"><span>Qué se revisa</span><textarea name="d" rows="2">${esc(o.d)}</textarea></label>
       <label class="erp-campo aud-cn-ancho"><span>Notas</span><textarea name="nota" rows="2" placeholder="Por qué cambiaste el riesgo, cambios recientes, denuncias…">${esc(o.nota)}</textarea></label>
       </div><p class="m-texto-suave" data-in-niv></p>${sg ? `<p class="m-texto-suave">Sugerido: impacto ${sg.imp} × probabilidad ${sg.prob} (${esc(sg.por)}).</p>` : ''}</form>`,
@@ -183,21 +253,21 @@ window.MonterrosoAudInt = (() => {
 
   function dibPlan(cn) {
     const a = Z.a, S = Z.S, X = I(S), P = X.plan, e2 = ed(), anio = anioDe(S, a);
-    const L = vivos(S).filter(x => enAlc(S, x)), hay = Object.keys(P.it).length > 0;
+    const L = vivos(S).filter(x => enAlc(S, x)), hay = Object.keys(P.it).length > 0, FA = vivos(S).filter(x => !enAlc(S, x) && ((P.it[x.id] || {}).m || []).length), LP = L.concat(FA), ch = x => chipN(x) + (FA.includes(x) ? '<span class="aud-chip">Fuera del alcance</span>' : '');
     const sinCal = L.filter(x => !nivel(x)).length, nuevos = L.filter(x => !P.it[x.id]).length;
     const ap = P.aprob;
     const cab = heroe(`M ONE Assurance · ${esc(a.entidad)} ${esc(anio)}`, 'Plan anual basado en riesgos', 'Qué se audita y en qué mes, con sus horas. Lo alto se revisa 2 veces al año (una en cada semestre), lo medio una vez y lo bajo cada 2 años según su última revisión. Los meses se reparten para que la carga quede pareja; lo puedes cambiar con el lápiz.',
       !L.length ? bt('Ir al universo', 'data-aud-ir="aud-universo"', 'Primero arma el universo de auditoría', 'm-btn-primario') : !hay ? bt('Armar el plan sugerido', 'data-in-plan', 'Reparte las áreas del universo en los meses según su riesgo', 'm-btn-primario', e2 ? '' : 'disabled') : '');
-    const tot = L.reduce((s, x) => s + ((P.it[x.id] || {}).m || []).length * (+(P.it[x.id] || {}).h || 0), 0), rev = L.reduce((s, x) => s + ((P.it[x.id] || {}).m || []).length, 0);
+    const tot = LP.reduce((s, x) => s + ((P.it[x.id] || {}).m || []).length * (+(P.it[x.id] || {}).h || 0), 0), rev = LP.reduce((s, x) => s + ((P.it[x.id] || {}).m || []).length, 0);
     const mesH = Array(12).fill(0), mesL = Array.from({ length: 12 }, () => []);
-    L.forEach(x => { const it = P.it[x.id]; if (!it) return; (it.m || []).forEach(m => { mesH[m - 1] += +it.h || 0; mesL[m - 1].push(x); }); });
+    LP.forEach(x => { const it = P.it[x.id]; if (!it) return; (it.m || []).forEach(m => { mesH[m - 1] += +it.h || 0; mesL[m - 1].push(x); }); });
     const tri = [0, 1, 2, 3].map(t => mesH.slice(t * 3, t * 3 + 3).reduce((s, v) => s + v, 0));
     const kp = (l, v, s) => `<div class="aud-card aud-kpi"><span class="aud-eti">${l}</span><b>${v}</b>${s ? `<small>${s}</small>` : ''}</div>`;
     const kpis = hay ? `<div class="aud-kpis">${kp('Revisiones en el año', rev, `${L.length} áreas en el alcance`)}${kp('Horas planeadas', tot, 'Suma de todas las revisiones')}${kp('Por trimestre', tri.join(' · '), 'Horas de T1 a T4')}${kp('Aprobación', ap ? 'Aprobado' : 'Sin aprobar', ap ? `${fdl(ap.f)} · ${esc(ap.quien || '')}` : 'La aprueba el comité o la gerencia')}</div>` : '';
-    const avisos = [sinCal ? `${sinCal} ${sinCal === 1 ? 'área no tiene' : 'áreas no tienen'} riesgo: califícalas en el universo para que entren.` : '', nuevos && hay ? `${nuevos} ${nuevos === 1 ? 'área nueva del universo no está' : 'áreas nuevas del universo no están'} en el plan.` : '', X.forma === 'evento' ? 'Es un servicio «Por evento»: el plan anual es opcional.' : ''].filter(Boolean);
+    const avisos = [sinCal ? `${sinCal} ${sinCal === 1 ? 'área no tiene' : 'áreas no tienen'} riesgo: califícalas en el universo para que entren.` : '', nuevos && hay ? `${nuevos} ${nuevos === 1 ? 'área nueva del universo no está' : 'áreas nuevas del universo no están'} en el plan.` : '', FA.length ? `${FA.length} ${FA.length === 1 ? 'área del plan quedó' : 'áreas del plan quedaron'} fuera del alcance: toca «Volver a sugerir» para actualizar el plan.` : '', X.forma === 'evento' ? 'Es un servicio «Por evento»: el plan anual es opcional.' : ''].filter(Boolean);
     const tabs = `<div class="aud-fp-tabs" role="tablist" aria-label="Vista del plan">${[['mes', 'Por mes'], ['area', 'Por área']].map(([k, n]) => `<button type="button" role="tab" aria-selected="${Z.tabP === k}" class="m-btn m-btn-sm ${Z.tabP === k ? 'm-btn-primario' : 'm-btn-secundario'}" data-in-tab="${k}" title="Muestra el plan ${n.toLowerCase()}">${n}</button>`).join('')}</div>`;
-    const porMes = `<div class="aud-in-meses">${MESES.map((m, i) => `<div class="aud-card aud-in-mes${mesL[i].length ? '' : ' vacio'}"><div class="aud-in-mcab"><b>${m}</b><small>${mesH[i] ? mesH[i] + ' h' : 'Libre'}</small></div>${mesL[i].length ? `<ul>${mesL[i].map(x => `<li>${chipN(x)}<span>${esc(x.n)}</span></li>`).join('')}</ul>` : ''}</div>`).join('')}</div>`;
-    const porArea = `<div class="aud-in-lista">${L.slice().sort((p, r) => (r.imp * r.prob) - (p.imp * p.prob)).map(x => { const it = P.it[x.id] || { m: [], h: 0 }; return `<div class="aud-in-fila"><div class="aud-in-n"><b>${esc(x.n)}</b><small>${(it.m || []).length ? (it.m || []).map(m => MESES[m - 1]).join(' y ') + ' · ' + it.h + ' h cada vez' : nivel(x) ? 'No toca este año' : 'Sin calificar'}${it.mano ? ' · cambiado a mano' : ''}</small></div><div class="aud-in-est">${chipN(x)}</div><div class="aud-in-acc"><button type="button" class="m-icono-btn aud-in-lapiz" data-in-pl="${x.id}" title="Cambia los meses y las horas de esta área" aria-label="Editar el plan de ${esc(x.n)}" ${e2 ? '' : 'disabled'}>${lapiz}</button></div></div>`; }).join('')}</div>`;
+    const porMes = `<div class="aud-in-meses">${MESES.map((m, i) => `<div class="aud-card aud-in-mes${mesL[i].length ? '' : ' vacio'}"><div class="aud-in-mcab"><b>${m}</b><small>${mesH[i] ? mesH[i] + ' h' : 'Libre'}</small></div>${mesL[i].length ? `<ul>${mesL[i].map(x => `<li>${ch(x)}<span>${esc(x.n)}</span></li>`).join('')}</ul>` : ''}</div>`).join('')}</div>`;
+    const porArea = `<div class="aud-in-lista">${LP.slice().sort((p, r) => (r.imp * r.prob) - (p.imp * p.prob)).map(x => { const it = P.it[x.id] || { m: [], h: 0 }; return `<div class="aud-in-fila"><div class="aud-in-n"><b>${esc(x.n)}</b><small>${(it.m || []).length ? (it.m || []).map(m => MESES[m - 1]).join(' y ') + ' · ' + it.h + ' h cada vez' : nivel(x) ? 'No toca este año' : 'Sin calificar'}${it.mano ? ' · cambiado a mano' : ''}</small></div><div class="aud-in-est">${ch(x)}</div><div class="aud-in-acc"><button type="button" class="m-icono-btn aud-in-lapiz" data-in-pl="${x.id}" title="Cambia los meses y las horas de esta área" aria-label="Editar el plan de ${esc(x.n)}" ${e2 ? '' : 'disabled'}>${lapiz}</button></div></div>`; }).join('')}</div>`;
     const acc = hay ? `<div class="aud-in-acc">${bt(ap ? 'Cambiar la aprobación' : 'Registrar la aprobación', 'data-in-aprob', 'Anota quién aprobó el plan, cuándo y en qué acta', ap ? '' : 'm-btn-primario', e2 ? '' : 'disabled')}${bt('Volver a sugerir', 'data-in-plan', 'Vuelve a repartir lo que no cambiaste a mano; lo cambiado a mano se queda', '', e2 ? '' : 'disabled')}</div>` : '';
     cn.innerHTML = A.encabezado('AuditOS', 'Plan anual') + `<div class="aud-app aud-in">${cab}${htmlForma(S)}${kpis}${avisos.length ? `<section class="aud-card aud-in-avisos">${avisos.map(t => `<p>${esc(t)}</p>`).join('')}</section>` : ''}${hay ? `<section class="aud-card"><div class="aud-in-lcab"><h3>Plan ${esc(anio)}</h3>${acc}</div>${tabs}${Z.tabP === 'area' ? porArea : porMes}</section>` : ''}${e2 ? '' : '<p class="m-texto-suave">Solo ver: no estás en el equipo o tu rol es «Solo ver».</p>'}</div>`;
     enlazar(cn);
@@ -230,7 +300,7 @@ window.MonterrosoAudInt = (() => {
     const raiz = cn.querySelector('.aud-in'); if (!raiz) return;
     raiz.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b || b.disabled) return; const ds = b.dataset, S = Z.S, X = I(S);
-      if (ds.inForma) { if (X.forma === ds.inForma) return; X.forma = ds.inForma; if (await enCola()) quieto(cn, () => dibujar(cn)); return; }
+      if ('inCforma' in ds) { hojaForma(cn); return; }
       if (ds.inF) { Z.f = ds.inF; quieto(cn, () => dibujar(cn)); return; }
       if (ds.inTab) { Z.tabP = ds.inTab; quieto(cn, () => dibujar(cn)); return; }
       if ('inArmar' in ds) { b.disabled = true; const n = agregarSug(S, Z.a); if (await enCola()) { A.aviso(n ? `${n} ${n === 1 ? 'área agregada' : 'áreas agregadas'} al universo, ya calificadas. Revisa y ajusta con el lápiz.` : 'Ya estaba todo lo sugerido.', 6000); quieto(cn, () => dibujar(cn)); } else b.disabled = false; return; }

@@ -302,7 +302,41 @@
     else if (a) { const n = a.el.isConnected ? a.el : c.querySelectorAll(a.sel)[a.i] || c.querySelector(a.sel); if (n) { if (n !== a.el) { a.el = n; if (a.foco) n.focus({ preventScroll: true }); } const d = quietoY(n) - window.scrollY - a.top; if (d) { window.scrollBy({ top: d, behavior: 'instant' }); a.y = window.scrollY; } } }
     c.style.minHeight = quietoFalta(c) + 'px';
   }
-  ['click', 'change', 'input'].forEach(t => document.addEventListener(t, quietoSostener, true));
+  const QV = { t: 0, pide: 0, espera: 0, clave: null, toca: null, y: null, puse: null, vez: 0, volvio: false, subio: 0, pill: null, obs: null, tam: null };
+  const quietoClave = () => (S.cliente ? S.cliente.id : '') + '|' + S.mes;
+  const quietoTecho = () => { const b = document.getElementById('barraMes'), r = b && b.getBoundingClientRect(); return r && r.top <= 0 && r.bottom > 0 ? r.bottom : 0; };
+  function quietoFin(c) { let f = null; for (const n of c.children) { if (n.hasAttribute('data-quieto-relleno')) continue; const r = n.getBoundingClientRect(); if (!r.height || (f != null && r.bottom <= f) || getComputedStyle(n).position === 'fixed') continue; f = r.bottom; } return f; }
+  function quietoPill(c, si) {
+    if (!si) { if (QV.pill) { QV.pill.remove(); QV.pill = null; } return; }
+    if (QV.pill) return; const r = c.getBoundingClientRect(), p = QV.pill = document.createElement('div');
+    p.className = 'erp-quieto-carga'; p.setAttribute('role', 'status'); p.style.left = Math.round(r.left + r.width / 2) + 'px';
+    p.innerHTML = '<i class="m-cargando-linea" aria-hidden="true"></i><span>' + (QV.clave !== quietoClave() ? 'Leyendo ' + esc(nombreMes(S.mes)) : 'Cargando') + '…</span>'; document.body.appendChild(p);
+  }
+  function quietoPedir(ms) { const a = Date.now(); if (!QV.pide) QV.pide = a; clearTimeout(QV.t); QV.t = setTimeout(quietoRevisar, a - QV.pide > 700 ? 0 : ms || (QV.clave !== quietoClave() ? 60 : 160)); }
+  function quietoRevisar() {
+    QV.pide = 0; const c = document.getElementById('contenido'); if (!c || !c.offsetParent || c.hasAttribute('data-mes-carga')) { if (c) quietoPill(c, false); return; }
+    const cambio = QV.clave != null && QV.clave !== quietoClave(), alto = window.innerHeight, techo = quietoTecho(), f0 = quietoFin(c), fin = f0 == null ? c.getBoundingClientRect().top : f0, margen = parseFloat(getComputedStyle(c).paddingBottom) || 0;
+    const vacio = alto - fin - margen, poco = Math.min(fin, alto) - techo < (alto - techo) * 0.35, lee = f0 == null || c.hasAttribute('data-cv-leyendo') || !!c.querySelector('.m-cargando, .erp-barra-carga');
+    if (lee && window.scrollY > 0 && (vacio > 1 || QV.y != null)) {
+      if (!QV.espera) QV.espera = Date.now();
+      const foto = c.hasAttribute('data-mes-lee'); if (Date.now() - QV.espera < (foto ? 20000 : 6000)) { quietoPill(c, poco || foto); quietoPedir(250); return; }
+    } else QV.espera = 0;
+    quietoPill(c, false);
+    if (cambio && !lee && QV.y != null && !QV.volvio) { QV.volvio = true; const tope = Math.max(0, Math.floor(fin + margen + window.scrollY - alto)), va = Math.min(QV.y, tope); if (QV.vez === (S.vistaVez || 0) && va > window.scrollY + 1) { c.style.minHeight = ''; window.scrollTo(0, va); QV.puse = window.scrollY; return; } }
+    const m0 = parseFloat(c.style.minHeight); if (!m0) return;
+    if (vacio <= 1 || window.scrollY <= 0) { const f = quietoFalta(c); if (f < m0) c.style.minHeight = f + 'px'; return; }
+    const t = QV.toca, n = t && (t.el.isConnected ? t.el : c.querySelector(t.sel));
+    if (n && !cambio) { const r = n.getBoundingClientRect(); if (r.height && r.bottom > techo && r.top < alto) return; }
+    if (!cambio && !poco) return;
+    QU.ancla = null; QU.hasta = 0; QV.subio = Date.now(); c.style.minHeight = ''; const tope = Math.max(0, document.documentElement.scrollHeight - window.innerHeight); if (window.scrollY > tope) window.scrollTo(0, tope); QV.puse = window.scrollY;
+  }
+  function quietoTocar(ev) {
+    QV.clave = quietoClave(); const a = QU.ancla; QV.toca = a ? { el: a.el, sel: a.sel } : null; const c = document.getElementById('contenido'); if (!c) return;
+    if (c.contains(ev.target)) { QV.y = null; QV.puse = null; }
+    if (QV.obs) return; const mira = () => { for (const n of c.children) QV.tam.observe(n); };
+    QV.tam = new ResizeObserver(() => quietoPedir()); QV.obs = new MutationObserver(l => { if (l.some(m => m.target === c)) mira(); quietoPedir(); }); QV.obs.observe(c, { childList: true, subtree: true }); mira(); addEventListener('resize', () => quietoPedir());
+  }
+  ['click', 'change', 'input'].forEach(t => { document.addEventListener(t, quietoSostener, true); document.addEventListener(t, quietoTocar, true); });
   document.addEventListener('scroll', ev => { const el = ev.target; if (el && el.nodeType === 1 && !(QU.caja && QU.caja.el === el && Date.now() < QU.caja.hasta)) quietoRecorta(el); }, { capture: true, passive: true });
   const htmlApariencia = () => `<section class="erp-ficha-sec" data-auto-sec${MonterrosoTema.auto && MonterrosoTema.auto().on ? ' data-auto-on' : ''}><h3>Apariencia</h3><div class="erp-modo-sel" role="radiogroup" aria-label="Claro u oscuro">${[['claro', 'Claro'], ['oscuro', 'Oscuro'], ['auto', 'Automático']].map(([k, t]) => `<button type="button" role="radio" data-modo-pref="${k}" aria-checked="${MonterrosoTema.modo() === k}">${t}</button>`).join('')}</div>
           <p class="m-texto-suave erp-modo-nota">Cada color tiene su versión clara y oscura. «Automático» sigue a tu equipo. Se guarda en tu usuario.</p>
