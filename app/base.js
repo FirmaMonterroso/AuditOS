@@ -434,14 +434,14 @@
   function guardaPend() {
     const o = {}; ENC.forEach(e => { const P = pendientes(e), R = e.revisar; if (!P.length && !R.length) return; const g = { srv: {}, loc: {}, ver: {}, revisar: R, veces: e.veces, fallo: e.fallo }; P.forEach(k => { g.srv[k] = e.srv[k]; g.loc[k] = e.loc[k]; g.ver[k] = e.ver[k] || 0; }); o[e.id] = g; });
     Object.keys(PEND).forEach(id => { if (!ENC.has(id)) o[id] = PEND[id]; });
-    try { if (Object.keys(o).length) sessionStorage.setItem(llavePend(), JSON.stringify(o)); else sessionStorage.removeItem(llavePend()); } catch (x) { void x; }
+    try { if (Object.keys(o).length) sessionStorage.setItem(llavePend(), JSON.stringify(o)); else sessionStorage.removeItem(llavePend()); RED.sinCopia = false; } catch (x) { RED.sinCopia = true; try { sessionStorage.removeItem(llavePend()); } catch (y) { void y; } }
     banda();
   }
   let PEND = {};
   const faltan = () => [...ENC.values()].filter(e => pendientes(e).length || e.revisar.length);
   function banda() {
     const b = $('wBanda'), L = faltan(), n = L.reduce((s, e) => s + Math.max(1, e.veces || 0), 0), x = L.find(e => e.fallo), t = n === 1 ? '1 cambio' : n + ' cambios';
-    const txt = x ? `No se ${n === 1 ? 'guardó' : 'guardaron'} ${t}: ${x.fallo}` : n && RED.mal ? `Sin internet: ${t} sin guardar. Se ${n === 1 ? 'guarda solo' : 'guardan solos'} al volver la conexión; no cierres esta ventana.` : n ? `Guardando ${t}…` : RED.mal ? 'Sin internet: ves lo último que se abrió.' : '';
+    const txt = x ? `No se ${n === 1 ? 'guardó' : 'guardaron'} ${t}: ${x.fallo}` : n && RED.mal ? `Sin internet: ${t} sin guardar. Se ${n === 1 ? 'guarda solo' : 'guardan solos'} al volver la conexión; no cierres ${RED.sinCopia ? 'ni actualices ' : ''}esta ventana${RED.sinCopia ? ', porque en este navegador ya no hay espacio para otra copia' : ''}.` : n ? `Guardando ${t}…` : RED.mal ? 'Sin internet: ves lo último que se abrió.' : '';
     if (b.dataset.t !== txt) { b.dataset.t = txt; b.hidden = !txt; b.classList.toggle('mal', !!(x || (n && RED.mal))); b.innerHTML = txt ? `<span>${esc(txt)}</span>${x ? '<button type="button" class="m-btn m-btn-secundario m-btn-sm" data-w-descarta>Descartar</button>' : ''}` : ''; }
     if (typeof barra === 'function' && listo) barra();
   }
