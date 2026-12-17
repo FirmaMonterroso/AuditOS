@@ -345,7 +345,7 @@ window.MonterrosoAudAutoeval = (() => {
   function demoResp(it) {
     const d = it.datos || {}, r = {}; let i = 0;
     (d.secciones || []).forEach(([, Q], si) => Q.forEach((t, qi) => { const k = ((d.qids || [])[si] || [])[qi] || si + '.' + qi, comp = (d.comps || [])[si] || '', m = i % 6; r[k] = Object.assign({ t, c: comp }, m === 2 ? { r: 'no', n: NOTA_NO[Math.floor(i / 6) % 3] } : m === 4 ? { r: 'parte', n: NOTA_PARTE[Math.floor(i / 6) % 3] } : i === 7 ? { r: 'na', n: '' } : { r: 'si', n: '' }); i++; }));
-    return { autoeval_id: d.autoeval_id, area_id: d.area_id, area: d.area, per: d.per, periodo: d.periodo, quien: 'Ana Lucía Ramírez', cargo: 'Jefa del área', contestadas: i, total: i, r };
+    return { autoeval_id: d.autoeval_id, area_id: d.area_id, area: d.area, per: d.per, periodo: d.periodo, quien: 'Usuario Ejemplo', cargo: 'Jefatura del área', contestadas: i, total: i, r };
   }
   function resumen(S) { const X = S && S.int && S.int.autoeval; const C = X && Array.isArray(X.c) ? X.c : []; return { cuestionarios: C.length, enPortal: C.filter(c => c.pub).length, respondidas: C.filter(c => (c.resp || []).length).length }; }
 

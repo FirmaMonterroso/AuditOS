@@ -97,7 +97,7 @@ window.MonterrosoAudPortal = (() => {
       if (ae && AE() && !D.buzon.some(b => b.ref === ae.id)) meter('checklist', ae.id, AE().demoResp(ae), ae.area_id);
       if (h && !D.buzon.some(b => b.ref === h.id)) meter('plan', h.id, { hallazgo_id: h.datos.hallazgo_id, n: h.datos.n, titulo: h.datos.titulo, resp_h: 'Estamos de acuerdo. Ya se nombró a la persona responsable.', acciones: (h.datos.acciones || []).map((c, i) => ({ accion_id: c.id, avance: i ? 0 : 50, estado: i ? c.estado : 'proceso', texto: i ? '' : 'Ya se hizo la mitad. Falta la firma de la gerencia.', fecha: '' })) }, h.area_id);
       if (r && !D.buzon.some(b => b.ref === r.id)) meter('requerimiento', r.id, { req_id: r.datos.req_id, pregunta: r.datos.texto, texto: 'Lo pedido va en esta respuesta: cuenta monetaria Q 85,420.10 y ahorro Q 12,300.00 al cierre del mes. Firman la gerencia y el contador.' }, r.area_id);
-      if (vis.length && !D.buzon.some(b => b.tipo === 'arqueo')) meter('arqueo', '', { caja: 'Caja general', quien: 'Ana Lucía Ramírez', fecha: hoy(), hora: '17:30', c: { '100': '12', '50': '6', '20': '9', '5': '4', '1': '7' }, cheq: '450.00', vales: '125.50', libros: '2,302.50', nota: 'Arqueo del cierre del día.' });
+      if (vis.length && !D.buzon.some(b => b.tipo === 'arqueo')) meter('arqueo', '', { caja: 'Caja general', quien: 'Usuario Ejemplo', fecha: hoy(), hora: '17:30', c: { '100': '12', '50': '6', '20': '9', '5': '4', '1': '7' }, cheq: '450.00', vales: '125.50', libros: '2,302.50', nota: 'Arqueo del cierre del día.' });
       for (const b of D.buzon) if (!b.hash) b.hash = await sha(JSON.stringify(b.datos));
       return { n: x.items.length, demo: true };
     }
